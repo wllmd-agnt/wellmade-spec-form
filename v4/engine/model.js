@@ -34,6 +34,9 @@
     var baseIncluded = {};   // qid -> rule (listed options come with the base model)
     var disableRules = [];   // rules of type "disables"
     var disabledBy = {};     // qid -> [rule]
+    var optionRules = [];    // rules of type "blocksOption": one option of a question is off while "when" holds
+    var blockedBy = {};      // qid -> [rule]
+    var needRules = [];      // rules of type "needsOption": an option that brings another question's option with it
 
     (spec.rules || []).forEach(function (rule, index) {
       rule._index = index;
@@ -44,6 +47,11 @@
       else if (rule.type === "disables") {
         disableRules.push(rule);
         (rule.targets || []).forEach(function (t) { (disabledBy[t] = disabledBy[t] || []).push(rule); });
+      }
+      else if (rule.type === "needsOption") needRules.push(rule);
+      else if (rule.type === "blocksOption") {
+        optionRules.push(rule);
+        (blockedBy[rule.question] = blockedBy[rule.question] || []).push(rule);
       }
     });
 
@@ -135,6 +143,8 @@
     }
 
     function holds(when, a) {
+      // {"all": [when, ...]}: every condition holds.
+      if (Array.isArray(when.all)) return when.all.every(function (w) { return holds(w, a); });
       var src = q(when.question);
       if (!src) return false;
       var vals = valuesOf(src, a);
@@ -160,7 +170,29 @@
     // Question whose answer controls this one (for "Edit" jumps to an unused question).
     function controllerOf(qid, a) {
       var r = activeDisableRule(qid, a);
-      return r ? r.when.question : null;
+      if (!r) return null;
+      return Array.isArray(r.when.all) ? r.when.all[0].question : r.when.question;
+    }
+
+    // A "blocksOption" rule that switches this option off now, or null.
+    function optionBlockRule(qid, value, a) {
+      var rules = blockedBy[qid] || [];
+      for (var i = 0; i < rules.length; i++) if (rules[i].option === value && holds(rules[i].when, a)) return rules[i];
+      return null;
+    }
+    function hasValue(qq, a, value) { return valuesOf(qq, a).indexOf(value) >= 0; }
+    function setValue(qq, a, value) {
+      if (isMulti(qq)) { if (!hasValue(qq, a, value)) a[qq.id] = addToMulti(qq, valuesOf(qq, a).slice(), value); }
+      else a[qq.id] = value;
+    }
+    function dropValue(qq, a, value) {
+      if (isMulti(qq)) a[qq.id] = valuesOf(qq, a).filter(function (v) { return v !== value; });
+      else if (a[qq.id] === value) a[qq.id] = null;
+    }
+
+    // Rules of this question that block one of its options now (their notes are shown by the question).
+    function activeOptionRules(qid, a) {
+      return (blockedBy[qid] || []).filter(function (r) { return holds(r.when, a); });
     }
 
     // Clear answers of questions that a rule makes unused. Repeats for chained rules.
@@ -168,11 +200,26 @@
       for (var pass = 0; pass < 5; pass++) {
         var changed = false;
         questions.forEach(function (qq) {
-          if (!isInactive(qq.id, a)) return;
+          if (!isInactive(qq.id, a)) {
+            // An option a "blocksOption" rule switches off is taken out of the answer: the client
+            // has to choose again (nothing else is picked in its place).
+            if (!blockedBy[qq.id]) return;
+            if (isMulti(qq)) {
+              var kept = valuesOf(qq, a).filter(function (v) { return !optionBlockRule(qq.id, v, a); });
+              if (kept.length !== valuesOf(qq, a).length) { a[qq.id] = kept; changed = true; }
+            } else if (a[qq.id] != null && optionBlockRule(qq.id, a[qq.id], a)) { a[qq.id] = null; changed = true; }
+            return;
+          }
           var b = blank(qq);
           var cur = a[qq.id];
           var same = Array.isArray(b) ? (Array.isArray(cur) && !cur.length) : cur === b;
           if (!same) { a[qq.id] = b; changed = true; }
+        });
+        // "needsOption": an option stays only while the option it needs is selected (Ethernet goes when the
+        // Wellmade hardwired connection is changed to another one).
+        needRules.forEach(function (r) {
+          var qq = q(r.question), nq = q(r.needs.question);
+          if (qq && nq && hasValue(qq, a, r.option) && !hasValue(nq, a, r.needs.option)) { dropValue(qq, a, r.option); changed = true; }
         });
         if (!changed) break;
       }
@@ -207,6 +254,15 @@
     function baseOptions(qq) {
       var rule = baseIncluded[qq.id];
       return rule ? rule.options.filter(function (id) { return !!option(qq, id); }) : [];
+    }
+
+    // How many options of a rule come at no extra charge: "count" when the rule has it (nothing is
+    // picked to begin with, the first picks are the included ones), else the number of its options.
+    function allowance(qq) {
+      if (includedBy[qq.id]) return 1;
+      var rule = baseIncluded[qq.id];
+      if (!rule) return 0;
+      return typeof rule.count === "number" ? rule.count : baseOptions(qq).length;
     }
 
     function movableRule(qq) {
@@ -249,12 +305,12 @@
       if (!rule) return tags;
       var blocked = isBlocked(qq.id, a);
       var on = effective(qq, a);
+      var free = allowance(qq);
       (qq.options || []).forEach(function (o) {
-        var allowance = includedBy[qq.id] ? 1 : baseOptions(qq).length;
         if (on.indexOf(o.id) < 0) {
-          if (!blocked) put(o.id, rule.movable && on.length < allowance ? rule.includedTag : extraText(rule), "add");
+          if (!blocked) put(o.id, rule.movable && on.length < free ? rule.includedTag : extraText(rule), "add");
         }
-        else if (rule.movable ? on.indexOf(o.id) < allowance : isLocked(qq, o.id, a)) put(o.id, rule.includedTag, "included");
+        else if (rule.movable ? on.indexOf(o.id) < free : isLocked(qq, o.id, a)) put(o.id, rule.includedTag, "included");
         else put(o.id, extraText(rule), "extra");
       });
       return tags;
@@ -297,14 +353,19 @@
         dynamicTag: dyn || !!opt.priceRequires || !!boardRate,
         locked: isLocked(qq, value, a),
         blocked: isBlocked(qid, a),
-        disabled: isInactive(qid, a) || isBlocked(qid, a)
+        optionBlocked: !!optionBlockRule(qid, value, a),
+        disabled: isInactive(qid, a) || isBlocked(qid, a) || !!optionBlockRule(qid, value, a)
       };
     }
 
     // ---- answers ------------------------------------------------------------
     function defaultAnswers() {
       var a = {};
-      questions.forEach(function (qq) { a[qq.id] = blank(qq); });
+      questions.forEach(function (qq) {
+        a[qq.id] = blank(qq);
+        // "default": the option a one-of question starts with (Presidio: the entry step, no deck).
+        if (isSingle(qq) && qq.default && option(qq, qq.default)) a[qq.id] = qq.default;
+      });
       Object.keys(baseIncluded).forEach(function (qid) {
         if (byId[qid]) a[qid] = baseIncluded[qid].options.filter(function (id) { return option(byId[qid], id); });
       });
@@ -346,6 +407,7 @@
       var qq = q(qid);
       var a = copy(answers || defaultAnswers());
       if (!qq || !option(qq, value) || isInactive(qid, a) || isBlocked(qid, a)) return a;
+      if (optionBlockRule(qid, value, a) && valuesOf(qq, a).indexOf(value) < 0) return a;
       if (isSingle(qq)) {
         a[qid] = a[qid] === value ? null : value;
         Object.keys(includedBy).forEach(function (target) {
@@ -371,6 +433,15 @@
         // ...and goes off when the option it needs is off.
         list = list.filter(function (v) { var r = option(qq, v).requires; return !r || list.indexOf(r) >= 0; });
         a[qid] = list;
+      }
+      // "needsOption": selecting the option selects the one it needs (Ethernet selects the Wellmade hardwired
+      // connection). If that one cannot be selected now, the pick is undone.
+      for (var i = 0; i < needRules.length; i++) {
+        var r = needRules[i], nq = q(r.needs.question);
+        if (r.question !== qid || r.option !== value || !hasValue(qq, a, value) || !nq) continue;
+        if (hasValue(nq, a, r.needs.option)) continue;
+        if (isInactive(nq.id, a) || optionBlockRule(nq.id, r.needs.option, a)) return copy(answers || defaultAnswers());
+        setValue(nq, a, r.needs.option);
       }
       return normalize(a);
     }
@@ -518,7 +589,7 @@
         var opt = val ? option(qq, val) : null;
         return {
           id: l.id, name: l.name || "", question: l.question,
-          option: opt ? opt.id : null, label: opt ? opt.label : "",
+          option: opt ? opt.id : null, label: opt ? opt.label : (qq && isInactive(qq.id, a) && l.offText) || "",
           color: opt && typeof opt.color === "string" ? opt.color : null
         };
       });
@@ -551,6 +622,9 @@
       isSingle: isSingle,
       isText: isText,
       disableRules: disableRules,
+      optionRules: optionRules,
+      needRules: needRules,
+      activeOptionRules: activeOptionRules,
       defaultAnswers: defaultAnswers,
       sanitize: sanitize,
       toggle: toggle,

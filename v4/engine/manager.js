@@ -53,9 +53,9 @@
   document.body.classList.add("internal");
   var top = h("header", { class: "top" }, [h("div", { class: "brand" }, [
     SPEC.brand && SPEC.brand.logo ? h("img", { src: SPEC.brand.logo, alt: SPEC.brand.logoAlt || "" }) : h("span"),
-    h("p", { class: "eyebrow", text: "Manager" })
+    h("p", { class: "eyebrow", text: "Project Advisor" })
   ]), h("div", { class: "internal-strip", role: "note" }, [
-    h("p", { class: "internal-label", text: "Internal page · Wellmade staff only · Version 0.3" }),
+    h("p", { class: "internal-label", text: "Internal page · Wellmade staff only · Version 0.5" }),
     h("p", { class: "internal-text", text: "Do not send this page to a client. It makes the personal link you send them." })
   ])]);
   var main = h("main", { id: "main" });
@@ -103,7 +103,7 @@
     inputs[PRICE] = { input: priceInput, err: priceErr, field: { param: PRICE, label: "Studio price in the quote" } };
     form.appendChild(h("div", { class: "mgr-field mgr-price" }, [
       h("label", { class: "wm-h3 field-label", for: "m-" + PRICE }, ["Studio price in the quote, " + (SPEC.prices.symbol || SPEC.prices.unit), h("span", { class: "optional", text: " (optional)" })]),
-      h("p", { class: "hint", id: "help-" + PRICE, text: "The total of this client's quote, for example 47900. The form adds the list prices of the options the client picks and shows an estimate that changes with every choice. Without it the form shows only the prices of the extras." }),
+      h("p", { class: "hint", id: "help-" + PRICE, text: "The total of this client's quote, for example 47900. The form adds the list prices of the options the client selects and shows an estimate that changes with every choice. Without it the form shows only the prices of the extras." }),
       h("div", { class: "field" }, [priceInput]),
       priceErr
     ]));
@@ -111,9 +111,9 @@
   // The client's manager: shown on the first screen of the form ("contact your manager"). Optional;
   // without them the form shows the company email and phone. Not spec fields: they are not answers.
   var MGR = [
-    { key: "name", param: "mgr-name", label: "Manager name", type: "text", hint: "The client sees it on the first screen: “contact your manager, …”." },
-    { key: "email", param: "mgr-email", label: "Manager email", type: "text", inputmode: "email", hint: "Shown to the client as the address to write to." },
-    { key: "book", param: "mgr-book", label: "Link to book a call", type: "url", inputmode: "url", hint: "The manager's booking page (starts with https://). The client sees a “Book a call” link. Without it the form shows the company phone." }
+    { key: "name", param: "mgr-name", label: "Project Advisor name", type: "text", hint: "The client sees it on the first screen: “contact your Project Advisor, …”." },
+    { key: "email", param: "mgr-email", label: "Project Advisor email", type: "text", inputmode: "email", hint: "Shown to the client as the address to write to." },
+    { key: "book", param: "mgr-book", label: "Link to book a call", type: "url", inputmode: "url", hint: "The Project Advisor's booking page (starts with https://). The client sees a “Book a call” link. Without it the form shows the company phone." }
   ];
   MGR.forEach(function (f) {
     var id = "m-" + f.param;
@@ -161,7 +161,7 @@
       h("button", { type: "button", class: "wm-btn wm-btn--primary", id: "copy-link", text: "Copy" })
     ]),
     status,
-    h("p", { class: "hint", text: "Anyone with this link sees these details, so send it only to this client. Each press of Create link makes a new link; the client's answers belong to one link, so if they need to come back, send them the same link again." })
+    h("p", { class: "hint", text: "Anyone with this link sees these details, so send it only to this client. Each press of Create link makes a new link; the client's selections belong to one link, so if they need to come back, send them the same link again." })
   ]);
   result.hidden = true;
   main.appendChild(result);

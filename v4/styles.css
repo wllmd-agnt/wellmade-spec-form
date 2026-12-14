@@ -777,6 +777,29 @@ body.zoom-open { overflow: hidden; }
 .plan-how { font-size: 16px; margin-bottom: 16px; }
 /* Laptop and desktop: people sit further from the screen, so everything is one step larger. */
 @media screen and (min-width: 900px) { html { zoom: 1.2; } }
+
+/* ---- 0.5 (Ian Benson's guide and Kirill's Loom, Dec 2026) ------------------- */
+/* Options with a description: name, then the description; a card, not a pill, because it wraps. */
+.choice.has-text { border-radius: var(--wm-radius-card); padding: 14px 20px; }
+.choice-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.choice-label { font-weight: 500; }
+.choice-text { font-weight: 400; font-size: 13px; line-height: 1.35; color: var(--wm-gray); }
+.choice[aria-pressed="true"] .choice-text { color: rgba(255, 255, 255, .88); }
+.photo-text { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; line-height: 1.35; color: var(--wm-gray); text-align: left; }
+/* The reason an option cannot be selected now (mini-split needs a hardwired connection). */
+.option-rule-note { margin: 8px 0 0; padding: 10px 14px; border-radius: 12px; background: #fdf3e7; color: #6b4210; font-size: 14px; }
+.option-rule-note[hidden] { display: none; }
+/* Add-on pictures a little larger (Kirill, Dec 7). */
+.addon-head img { width: 120px; height: 120px; }
+@media (min-width: 640px) { .addon-head img { width: 150px; height: 150px; } }
+/* Laptop: the pinned finish preview took most of the screen (Kirill, Dec 7; Ian, Dec 12). On a wide
+   screen it is a compact strip: a smaller picture beside the names; a tap still opens it large. */
+@media screen and (min-width: 900px) {
+  .finish-preview:not(.static) { padding-top: 6px; padding-bottom: 6px; }
+  .finish-preview:not(.static) .pv-open { width: auto; max-width: none; }
+  .finish-preview:not(.static) .pv-open canvas { width: auto; height: 120px; }
+}
+.summary-title { margin-top: 28px; }
 /* Custom deck: the Calculate button under B and the price it shows. */
 .deck-calc { margin-top: 16px; width: 100%; }
 .deck-result { margin-top: 16px; padding: 16px; border-radius: var(--wm-radius-card); background: var(--wm-teal-mist); border: 1px solid var(--wm-teal-line);

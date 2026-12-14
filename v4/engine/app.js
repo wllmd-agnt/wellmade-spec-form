@@ -1,6 +1,6 @@
 /* Spec form engine: renderer. Generic: draws any spec loaded into window.SPEC_DATA.
    Classic script. No network except the font in CSS, and one POST to SITE_CONFIG.submitUrl
-   when the client presses "Send to <brand>" (nothing else ever leaves the browser). */
+   when the client presses "Submit to <brand>" (nothing else ever leaves the browser). */
 (function () {
   "use strict";
   var app = document.getElementById("app");
@@ -28,6 +28,77 @@
   var send = { status: "idle", error: "" }; // idle | sending | error (in memory only)
   // Who the answers go to, in button and message texts: the spec's brand name (brand.logoAlt).
   var ORG = (SPEC.brand && SPEC.brand.logoAlt) || "the builder";
+  // Client-facing wording of the engine (0.5: Ian Benson's copy of 2026-12-12: "selections",
+  // "submit", "Project Advisor"). A spec may replace any text in "ui" under the same key.
+  // In a text "{org}" = the brand name; "{n}", "{when}", "{ref}" are filled where the text is used.
+  var UI_DEFAULT = {
+    storageOff: "Your selections are not being saved on this device. Finish and submit the form before you close this page.",
+    storageOffNoSend: "Your selections are not being saved on this device. Download the JSON before you leave.",
+    storageBad: "Saved selections on this device could not be read. The form starts empty.",
+    notAnswered: "Not answered", none: "None", notUsed: "Not used",
+    summaryTitle: "Selection Summary",
+    summaryHint: "Review your selected finishes, add-ons, electrical options and other project details.",
+    openTitleOne: "1 remaining selection", openTitleMany: "{n} remaining selections",
+    readyTitle: "Ready to Submit?",
+    readyText: "Once you’re happy with your selections, submit your spec sheet to {org}.",
+    incompleteOne: "You have 1 remaining selection. You may complete it now or submit your current selections and return later.",
+    incompleteMany: "You have {n} remaining selections. You may complete them now or submit your current selections and return later.",
+    complete: "All selections are complete. You’re ready to submit your spec sheet.",
+    submit: "Submit to {org}", submitAgain: "Submit again", submitting: "Submitting…",
+    submittingText: "This can take up to 20 seconds. Please keep this page open.",
+    notSent: "Not submitted", stillHere: "Your selections are still here on this device.", retry: "Retry",
+    changedTitle: "Changed since you submitted",
+    changedText: "You submitted your selections on {when}, then changed them. Submit again so {org} has the latest. Your most recent submission will be used for review.",
+    sentTitle: "Submitted to {org}",
+    sentText: "On {when}. Reference {ref}. If you change a selection, submit again. Your most recent submission will be used for review.",
+    archivedTitle: "Saved by {org}",
+    archivedText: "The email could not be sent to your Project Advisor. Give your Project Advisor this reference to find your saved selections.",
+    thanksTitle: "Thank You!",
+    thanksText: "We’ve received your project selections. Our team will review your spec sheet and reach out if any additional information is needed.",
+    archivedThanks: "{org} saved your selections, but the email could not be sent. Give your Project Advisor the reference below.",
+    revision: "If you need to make changes, reopen your original link, update your selections and submit them again. Your most recent submission will be used for review. Any changes affecting project scope, pricing or approved specifications will be confirmed by your Project Advisor.",
+    revisionNoLink: "If you need to make changes, come back to this page, update your selections and submit them again. Your most recent submission will be used for review. Any changes affecting project scope, pricing or approved specifications will be confirmed by your Project Advisor.",
+    keptHere: "Your selections stay saved on this device.",
+    factSent: "Submitted", factReference: "Reference", factModel: "Model", factOpen: "Selections",
+    factOpenOne: "1 remaining", factOpenMany: "{n} remaining", factDone: "All selections complete",
+    backToSelections: "Back to my selections",
+    resetButton: "Start a new form", resetConfirm: "Clear all selections on this device and start a new form?",
+    resetHint: "Clears all selections on this device.", resetHintNoSend: "Clears all selections on this device. Download the JSON first if you need it.",
+    sendOff: "Submitting to {org} is not set up yet. Download or print your selections instead.",
+    savePdf: "Print or save a PDF",
+    printedSend: "Printed copy. Selections reach {org} only when “Submit to {org}” is pressed in the form.",
+    printedLocal: "This summary stays on this device. It is not submitted anywhere.",
+    printOpen: "Remaining selections", printDone: "All selections are complete.",
+    extrasTitle: "Price of your extras", extrasNone: "Nothing with an extra price is selected.",
+    extrasTotal: "Total for extras", extrasKnown: "Known subtotal for extras", knownSubtotal: "Known subtotal",
+    notPicked: "not selected",
+    layerHint: "{n} things go on this plan. Select a name to switch between them; Next also takes you through each one.",
+    fromList: "Or select from the list:",
+    deckStep: "A standard cedar entry step is included with your studio.",
+    deckInvalid: "Enter a number greater than 0 and up to {n} ft, with up to two decimal places. For a larger deck, describe it in Comments and your Project Advisor will quote it.",
+    deckBoth: "Enter both dimensions in feet (A up to {a}, B up to {b}). For other sizes or shapes, describe them in Comments for a custom quote.",
+    deckPress: "Press Calculate price to see the price of this deck.",
+    deckCalc: "Calculate price", deckPressStatus: "Press Calculate price",
+    errOffline: "Could not reach {org}. Check your internet connection, then press Retry.",
+    errTimeout: "{org} did not answer in time. Press Retry; if it happens again, try a little later.",
+    errRate: "Too many submissions from this link for now. Please try again in an hour.",
+    errHttp: "{org}’s server had a problem (HTTP {n}). Press Retry.",
+    errRefused: "{org}’s server did not accept the selections ({n}). Press Retry; if it happens again, contact your Project Advisor.",
+    errBad: "{org}’s server gave an unexpected reply. Press Retry.",
+    contactLabel: "Contact your Project Advisor",
+    noLinkTitle: "Finishes and options for your {org} studio",
+    noLinkLead: "This is where {org} clients choose the finishes and options for their studio. Each client gets a personal link to their own form.",
+    noLinkCut: "This link is not complete: part of it was probably cut off when it was copied.",
+    noLinkHow: "How to start",
+    noLinkOpen: "Open the personal link your {org} Project Advisor sent you. Your form opens with your details already filled in.",
+    noLinkAsk: "No link yet, or it does not open? Ask your {org} Project Advisor to send it again."
+  };
+  var UI_SPEC = SPEC.ui || {};
+  function T(key, vars) {
+    var text = String(Object.prototype.hasOwnProperty.call(UI_SPEC, key) ? UI_SPEC[key] : UI_DEFAULT[key] || "");
+    vars = vars || {};
+    return text.replace(/\{(org|n|when|ref|a|b)\}/g, function (_m, k) { return k === "org" ? ORG : vars[k] == null ? "" : String(vars[k]); });
+  }
   var planLayer = {};   // plan id -> id of the plan question whose layer is active
   var seenLayer = {};   // plan id -> {question id: true} for layers shown at least once (this visit only)
 
@@ -85,7 +156,7 @@
         restored = true;
       }
     } catch (err) {
-      storageNote = "Saved answers on this device could not be read. The form starts empty.";
+      storageNote = T("storageBad");
       state.step = STEPS[0].id;
       state.started = false;
     }
@@ -103,9 +174,7 @@
       }));
       if (storageNote) { storageNote = ""; paintBanner(); }
     } catch (err) {
-      storageNote = SEND_URL
-        ? "Answers are not being kept on this device. Finish and send the form before you close this page."
-        : "Answers are not being kept on this device. Download the JSON before you leave.";
+      storageNote = SEND_URL ? T("storageOff") : T("storageOffNoSend");
       paintBanner();
     }
   }
@@ -142,7 +211,9 @@
   var moreOpen = {}; // open "?" and "!" panels, by id (this visit only)
   function choiceButton(q, opt) {
     var st = M.optionState(q.id, opt.id, priceAnswers());
-    var kids = [h("span", { text: opt.label })];
+    // option "text": a short description under the name (what the option is, what it includes).
+    var kids = [opt.text ? h("span", { class: "choice-main" }, [h("span", { class: "choice-label", text: opt.label }), h("span", { class: "choice-text", text: opt.text })])
+      : h("span", { text: opt.label })];
     if (st.dynamicTag || st.tag) {
       var tag = h("span", { class: "wm-tag", text: st.tag });
       if (!st.tag) tag.hidden = true;
@@ -150,7 +221,7 @@
     }
     return h("button", {
       type: "button",
-      class: "choice",
+      class: opt.text ? "choice has-text" : "choice",
       "aria-pressed": st.on ? "true" : "false",
       disabled: st.disabled,
       "data-action": "toggle",
@@ -173,6 +244,7 @@
       h("span", { class: "badge", "aria-hidden": "true", text: "✓" }),
       h("img", { src: opt.image, alt: "", "aria-hidden": "true" }),
       h("span", { class: "name", text: opt.label }),
+      opt.text ? h("span", { class: "photo-text", text: opt.text }) : null,
       st.tag ? quoteTag(st, h("span", { class: "wm-tag", text: st.tag })) : null,
       drawing ? h("span", { class: "pick", "aria-hidden": "true" }) : null
     ]);
@@ -271,7 +343,8 @@
 
   // bare = only the answer controls: a plan question shows its heading above the plan (mountPlan).
   function questionBlock(q, bare) {
-    var block = h("section", { class: "q" + (q.lead && !bare ? " has-lead" : ""), id: "q-" + q.id });
+    // "topic": the question starts a new topic (the same break as a question with a lead).
+    var block = h("section", { class: "q" + ((q.lead || q.topic) && !bare ? " has-lead" : ""), id: "q-" + q.id });
     if (!bare) {
       if (q.lead) block.appendChild(h("p", { class: "q-lead", text: q.lead }));
       if (M.isText(q)) block.appendChild(h("label", { class: "wm-h3 field-label" + (q.hideLabel ? " sr-only" : ""), for: "f-" + q.id, text: q.label }));
@@ -288,6 +361,13 @@
         }
       }
       questionNotes(q, block);
+      // A "blocksOption" rule explains, above the options, why one of them cannot be selected now.
+      M.optionRules.forEach(function (rule) {
+        if (!rule.note || rule.question !== q.id) return;
+        var note = h("p", { class: "note rule-note option-rule-note", id: "rule-note-" + rule._index, role: "status", text: rule.note });
+        note.hidden = M.activeOptionRules(q.id, state.answers).indexOf(rule) < 0;
+        block.appendChild(note);
+      });
     }
 
     if (q.kind === "text") {
@@ -303,7 +383,7 @@
       if (q.id === "dimA" || q.id === "dimB") {
         input.setAttribute("aria-describedby", "error-" + q.id);
         block.appendChild(h("p", { id: "error-" + q.id, class: "hint dimension-error", role: "status", hidden: true }));
-        if (q.id === "dimB") block.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary deck-calc", "data-action": "deck-calc", text: "Calculate price" }));
+        if (q.id === "dimB") block.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary deck-calc", "data-action": "deck-calc", text: T("deckCalc") }));
       }
     } else if (q.kind === "lines") {
       var area = h("textarea", { class: "wm-input", id: "f-" + q.id, "data-qid": q.id, placeholder: q.placeholder });
@@ -398,7 +478,7 @@
 
   function layerHint(n) {
     var words = ["", "One", "Two", "Three", "Four", "Five", "Six"];
-    return (words[n] || String(n)) + " things go on this plan. Tap a name to switch between them; Next also takes you through each one.";
+    return T("layerHint", { n: words[n] || String(n) });
   }
 
   function planGroup(planId) {
@@ -462,7 +542,7 @@
     group.forEach(function (q) {
       var block = questionBlock(q, true);
       block.classList.add("layer");
-      block.insertBefore(h("p", { class: "hint list-hint", text: "Or pick from the list:" }), block.firstChild);
+      block.insertBefore(h("p", { class: "hint list-hint", text: T("fromList") }), block.firstChild);
       box.appendChild(block);
     });
     return box;
@@ -512,7 +592,7 @@
       chips[c].setAttribute("aria-pressed", cq.id === active ? "true" : "false");
       chips[c].classList.toggle("seen", seen);
       chips[c].querySelector(".count").textContent = n ? String(n) : "";
-      chips[c].setAttribute("aria-label", (cq.plan.legend || cq.label) + (n ? ", " + n + " picked" : ", none picked") + (seen ? "" : ", not opened yet"));
+      chips[c].setAttribute("aria-label", (cq.plan.legend || cq.label) + (n ? ", " + n + " selected" : ", none selected") + (seen ? "" : ", not opened yet"));
     }
     group.forEach(function (q) {
       var block = document.getElementById("q-" + q.id);
@@ -710,7 +790,7 @@
     else stateNow.layers.forEach(function (l) {
       picked.appendChild(h("p", { class: "pv-line" }, [
         h("span", { class: "pv-name", text: l.name + ": " }),
-        h("b", { text: l.label || "not picked" })
+        h("b", { text: l.label || T("notPicked") })
       ]));
     });
     pvLoad(function () { pvDraw(document.getElementById("preview-canvas")); });
@@ -753,6 +833,10 @@
         });
       }
     });
+    M.optionRules.forEach(function (rule) {
+      var note = document.getElementById("rule-note-" + rule._index);
+      if (note) note.hidden = M.activeOptionRules(rule.question, state.answers).indexOf(rule) < 0;
+    });
     paintPlans();
     paintPreview();
     paintEstimate();
@@ -777,7 +861,7 @@
   }
   function pricingNow() {
     var pr = M.pricing(priceAnswers(), BASE);
-    if (deckHeld() && pr.pendingDeck) pr.estimateStatus = "Press Calculate price";
+    if (deckHeld() && pr.pendingDeck) pr.estimateStatus = T("deckPressStatus");
     return pr;
   }
 
@@ -797,18 +881,18 @@
       var max = deck && deck.invalid[id];
       input.setAttribute("aria-invalid", max ? "true" : "false");
       warning.hidden = !max;
-      warning.textContent = max ? "Enter a number greater than 0 and up to " + max + " ft, with up to two decimal places. For a larger deck, describe it in Comments for a manager quote." : "";
+      warning.textContent = max ? T("deckInvalid", { n: max }) : "";
     });
     line.hidden = !deck;
     line.className = "note";
     if (!deck) return;
     if (a.deckConfig === "step") {
-      line.textContent = deck.rate || a.decking === "custom" ? "Your manager will confirm the board upgrade price for the step." : "The standard step is included.";
+      line.textContent = T("deckStep");
     } else if (deck.area === null) {
       var d = SPEC.prices.cornerDeck;
-      line.textContent = "Enter both dimensions in feet (A up to " + d.frontMax + ", B up to " + d.sideMax + "). For other sizes or shapes, use Comments for a custom quote.";
+      line.textContent = T("deckBoth", { a: d.frontMax, b: d.sideMax });
     } else if (a.deckConfig === "custom" && !deckCalcDone) {
-      line.textContent = "Press Calculate price to see the price of this deck.";
+      line.textContent = T("deckPress");
     } else {
       var cost = deck.base + (deck.upgrade || 0);
       var what = (deck.standard ? "Standard corner deck: " : "Custom corner deck: ") + deck.area + " sq ft";
@@ -838,7 +922,7 @@
     if (!v) return;
     var pr = pricingNow();
     var key = v.parentNode.querySelector(".est-k");
-    key.textContent = pr.pendingDeck ? "Known subtotal" : EST.label || "Estimate";
+    key.textContent = pr.pendingDeck ? T("knownSubtotal") : EST.label || "Estimate";
     v.textContent = pr.pendingDeck ? pr.knownSubtotalText : pr.estimateText;
     var more = document.getElementById("est-more");
     if (more) {
@@ -856,7 +940,7 @@
   }
 
   function resetForm() {
-    if (!window.confirm("Clear all answers on this device and start a new form?")) return;
+    if (!window.confirm(T("resetConfirm"))) return;
     try { localStorage.removeItem(KEY); } catch (err) { /* storage blocked: answers are only in memory */ }
     state.answers = freshAnswers(); // a client link brings its name and address back
     state.step = STEPS[0].id;
@@ -872,9 +956,9 @@
 
   // ---- review ---------------------------------------------------------------
   function emptyText(row) {
-    if (row.inactive) return "Not used";
+    if (row.inactive) return T("notUsed");
     if (row.emptyText) return row.emptyText;
-    return row.optional ? "None" : "Not answered";
+    return row.optional ? T("none") : T("notAnswered");
   }
 
   function rowValue(row) {
@@ -896,8 +980,10 @@
     if (SPEC.modelNote) box.appendChild(h("p", { class: "hint", text: SPEC.modelNote }));
     if (step.showPreview) box.appendChild(previewBlock(true));
     if (SEND_URL) box.appendChild(h("section", { class: "send-panel", id: "send-panel", role: "status", "aria-live": "polite", tabindex: "-1" }));
-    else box.appendChild(h("p", { class: "hint send-off", id: "send-off", text: "Sending to " + ORG + " is not set up yet. Download or print your answers instead." }));
+    else box.appendChild(h("p", { class: "hint send-off", id: "send-off", text: T("sendOff") }));
     box.appendChild(h("div", { id: "open-list" }));
+    if (T("summaryTitle")) box.appendChild(h("h2", { class: "wm-h3 summary-title", text: T("summaryTitle") }));
+    if (T("summaryHint")) box.appendChild(h("p", { class: "hint", text: T("summaryHint") }));
     sum.sections.forEach(function (section) {
       box.appendChild(h("h3", { class: "wm-h3", text: section.title }));
       if (section.id === step.id) {
@@ -919,8 +1005,8 @@
     priceRows(box);
     if (SEND_URL) box.appendChild(saveCopyButton());
     box.appendChild(h("div", { class: "reset" }, [
-      h("button", { type: "button", class: "wm-btn wm-btn--secondary reset-btn", "data-action": "reset", text: "Start a new form" }),
-      h("p", { class: "hint", text: SEND_URL ? "Clears every answer on this device." : "Clears every answer on this device. Download the JSON first if you need it." })
+      h("button", { type: "button", class: "wm-btn wm-btn--secondary reset-btn", "data-action": "reset", text: T("resetButton") }),
+      h("p", { class: "hint", text: SEND_URL ? T("resetHint") : T("resetHintNoSend") })
     ]));
     return box;
   }
@@ -933,8 +1019,8 @@
     var pr = pricingNow();
     if (!pr.enabled) return;
     if (pr.base) { estimateRows(into, pr); return; }
-    into.appendChild(h("h3", { class: "wm-h3 price-title", text: "Price of your extras" }));
-    if (!pr.items.length && !pr.unpriced.length) into.appendChild(h("p", { class: "hint", text: "Nothing with an extra price is picked." }));
+    into.appendChild(h("h3", { class: "wm-h3 price-title", text: T("extrasTitle") }));
+    if (!pr.items.length && !pr.unpriced.length) into.appendChild(h("p", { class: "hint", text: T("extrasNone") }));
     pr.items.forEach(function (it) {
       into.appendChild(h("div", { class: "row price-row" }, [
         h("div", { class: "k", text: it.label }),
@@ -949,7 +1035,7 @@
     });
     if (pr.pendingDeck) into.appendChild(h("p", { class: "note", text: pr.estimateStatus }));
     if (pr.items.length || pr.pendingDeck) into.appendChild(h("div", { class: "row price-row price-total" }, [
-      h("div", { class: "k", text: pr.pendingDeck ? "Known subtotal for extras" : "Total for extras" }),
+      h("div", { class: "k", text: pr.pendingDeck ? T("extrasKnown") : T("extrasTotal") }),
       h("div", { class: "v" }, [h("b", { class: "price price-sum", text: pr.totalText })])
     ]));
     if (pr.note) into.appendChild(h("p", { class: "hint price-note", text: pr.note }));
@@ -969,7 +1055,7 @@
     pr.items.forEach(function (it) { row("", it.label, it.optionLabel, it.text); });
     pr.unpriced.forEach(function (it) { row(" price-unpriced", it.label, it.optionLabel, EST.unpricedLabel || it.tag); });
     into.appendChild(h("div", { class: "row price-row price-total" }, [
-      h("div", { class: "k", text: pr.pendingDeck ? "Known subtotal" : EST.label || "Estimate" }),
+      h("div", { class: "k", text: pr.pendingDeck ? T("knownSubtotal") : EST.label || "Estimate" }),
       h("div", { class: "v" }, [h("b", { class: "price price-sum", text: pr.pendingDeck ? pr.knownSubtotalText : pr.estimateText })])
     ]));
     if (EST.note) into.appendChild(h("p", { class: "hint price-note est-note", text: EST.note }));
@@ -981,8 +1067,8 @@
     if (!box) return;
     var open = clientOpen(M.summary(state.answers));
     box.textContent = "";
-    box.appendChild(h("h3", { class: "wm-h3", text: open.length ? (open.length + " still open") : "Nothing left open" }));
-    if (!open.length) box.appendChild(h("p", { class: "hint", text: "Every question has an answer." }));
+    box.hidden = !open.length && !!SEND_URL;
+    box.appendChild(h("h3", { class: "wm-h3", text: open.length ? (open.length === 1 ? T("openTitleOne") : T("openTitleMany", { n: open.length })) : T("complete") }));
     open.forEach(function (item) {
       box.appendChild(h("button", {
         type: "button", class: "jump", "data-action": "goto", "data-step": item.step, "data-qid": item.id
@@ -1081,7 +1167,7 @@
     if (email) ways.push(h("a", { class: "cover-way", href: "mailto:" + email, text: email }));
     if (m.book) ways.push(h("a", { class: "cover-way cover-book", href: m.book, target: "_blank", rel: "noopener noreferrer", text: cc.bookLabel || "Book a call" }));
     else if (cc.phone) ways.push(h("a", { class: "cover-way", href: "tel:" + String(cc.phone).replace(/[^0-9+]/g, ""), text: cc.phone }));
-    return h("section", { class: "cover-contact", "aria-label": "Contact your manager" }, [
+    return h("section", { class: "cover-contact", "aria-label": T("contactLabel") }, [
       h("p", { class: "cover-contact-text", text: text }),
       ways.length ? h("p", { class: "cover-ways" }, ways) : null
     ]);
@@ -1188,10 +1274,10 @@
     var back = h("button", { type: "button", class: "wm-btn wm-btn--secondary", "data-action": "back", text: "Back" });
     if (idx === 0) back.disabled = true;
     if (state.view === "sent") {
-      inner.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary", "data-action": "goto", "data-step": step.id, text: "Back to my answers" }));
+      inner.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary", "data-action": "goto", "data-step": step.id, text: T("backToSelections") }));
     } else if (step.kind === "review" && SEND_URL) {
       inner.appendChild(back);
-      inner.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary send-btn", id: "send-btn", "data-action": "send", text: "Send to " + ORG }));
+      inner.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary send-btn", id: "send-btn", "data-action": "send", text: T("submit") }));
     } else if (step.kind === "review") {
       inner.appendChild(back);
       inner.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--secondary", "data-action": "print", text: "Print" }));
@@ -1302,7 +1388,7 @@
   }
 
   function saveCopyButton() {
-    return h("button", { type: "button", class: "wm-btn wm-btn--secondary", "data-action": "print", text: "Print or save a PDF" });
+    return h("button", { type: "button", class: "wm-btn wm-btn--secondary", "data-action": "print", text: T("savePdf") });
   }
 
   function buildPrint() {
@@ -1313,11 +1399,9 @@
     printSheet.appendChild(h("p", { class: "meta", text: SPEC.model + (SPEC.modelNote ? " · " + SPEC.modelNote : "") }));
     printSheet.appendChild(h("p", { class: "meta", text: "Printed " + new Date().toLocaleString() +
       (SPEC.brand && SPEC.brand.footer ? " · " + SPEC.brand.footer : "") + " · Spec " + SPEC.specId + " v" + SPEC.specVersion + (LINK ? " · Link " + LINK.id : "") }));
-    printSheet.appendChild(h("p", { class: "meta", text: SEND_URL
-      ? "Printed copy. Answers reach " + ORG + " only when “Send to " + ORG + "” is pressed in the form."
-      : "This summary stays on this device. It is not submitted anywhere." }));
+    printSheet.appendChild(h("p", { class: "meta", text: SEND_URL ? T("printedSend") : T("printedLocal") }));
     if (PV) {
-      var lines = M.previewState(state.answers).layers.map(function (l) { return l.name + ": " + (l.label || "not picked"); });
+      var lines = M.previewState(state.answers).layers.map(function (l) { return l.name + ": " + (l.label || T("notPicked")); });
       printSheet.appendChild(h("h2", { text: "Finish preview" }));
       printSheet.appendChild(h("p", { class: "meta", text: lines.join(" · ") + (PV.caption ? " · " + PV.caption : "") }));
       var pc = document.createElement("canvas");
@@ -1328,10 +1412,10 @@
     }
     var openNow = clientOpen(sum);
     if (openNow.length) {
-      printSheet.appendChild(h("h2", { text: "Still open" }));
+      printSheet.appendChild(h("h2", { text: T("printOpen") }));
       openNow.forEach(function (o) { printSheet.appendChild(h("p", { text: o.section + " — " + o.label })); });
     } else {
-      printSheet.appendChild(h("p", { text: "Nothing left open." }));
+      printSheet.appendChild(h("p", { text: T("printDone") }));
     }
     sum.sections.forEach(function (section) {
       printSheet.appendChild(h("h2", { text: section.title }));
@@ -1373,12 +1457,12 @@
   }
 
   function sendError(kind, detail) {
-    if (kind === "offline") return "Could not reach " + ORG + ". Check your internet connection, then press Retry.";
-    if (kind === "timeout") return ORG + " did not answer in time. Press Retry; if it happens again, try a little later.";
-    if (kind === "rate_limited") return "Too many sends from this link for now. Please try again in an hour.";
-    if (kind === "http") return ORG + "’s server had a problem (HTTP " + detail + "). Press Retry.";
-    if (kind === "refused") return ORG + "’s server did not accept the answers (" + detail + "). Press Retry; if it happens again, contact your manager.";
-    return ORG + "’s server gave an unexpected reply. Press Retry.";
+    if (kind === "offline") return T("errOffline");
+    if (kind === "timeout") return T("errTimeout");
+    if (kind === "rate_limited") return T("errRate");
+    if (kind === "http") return T("errHttp", { n: detail });
+    if (kind === "refused") return T("errRefused", { n: detail });
+    return T("errBad");
   }
 
   function postWithTimeout(body) {
@@ -1420,7 +1504,7 @@
       estimate: EST ? { title: EST.title || EST.label || "Estimate", base: EST.baseLabel || "Studio", unpriced: EST.unpricedLabel || "", total: EST.label || "Estimate" } : null,
       logo: "", preview: null, thumbs: {}, drawings: {} };
     if (PV) {
-      var lines = M.previewState(state.answers).layers.map(function (l) { return l.name + ": " + (l.label || "not picked"); });
+      var lines = M.previewState(state.answers).layers.map(function (l) { return l.name + ": " + (l.label || T("notPicked")); });
       sheet.preview = { line: lines.join(" · ") + (PV.caption ? " · " + PV.caption : ""), image: "" };
       try { var pc = document.createElement("canvas"); if ((pv.src || pv.img) && pvDraw(pc)) sheet.preview.image = pc.toDataURL("image/jpeg", 0.8); } catch (err) { /* text only */ }
     }
@@ -1495,7 +1579,7 @@
     var changed = state.sent && state.sent.fingerprint !== fingerprint();
     if (btn) {
       btn.disabled = send.status === "sending";
-      btn.textContent = send.status === "sending" ? "Sending…" : (state.sent ? "Send again" : "Send to " + ORG);
+      btn.textContent = send.status === "sending" ? T("submitting") : (state.sent ? T("submitAgain") : T("submit"));
       btn.setAttribute("aria-busy", send.status === "sending" ? "true" : "false");
     }
     if (!panel) return;
@@ -1503,27 +1587,27 @@
     panel.className = "send-panel";
     if (send.status === "sending") {
       panel.classList.add("is-sending");
-      panel.appendChild(h("p", { class: "send-title" }, [h("span", { class: "spinner", "aria-hidden": "true" }), "Sending…"]));
-      panel.appendChild(h("p", { text: "This can take up to 20 seconds. Please keep this page open." }));
+      panel.appendChild(h("p", { class: "send-title" }, [h("span", { class: "spinner", "aria-hidden": "true" }), T("submitting")]));
+      panel.appendChild(h("p", { text: T("submittingText") }));
     } else if (send.status === "error") {
       panel.classList.add("is-error");
-      panel.appendChild(h("p", { class: "send-title", text: "Not sent" }));
+      panel.appendChild(h("p", { class: "send-title", text: T("notSent") }));
       panel.appendChild(h("p", { id: "send-error", text: send.error }));
-      panel.appendChild(h("p", { text: "Your answers are still here on this device." }));
-      panel.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary", "data-action": "send", id: "send-retry", text: "Retry" }));
+      panel.appendChild(h("p", { text: T("stillHere") }));
+      panel.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary", "data-action": "send", id: "send-retry", text: T("retry") }));
     } else if (state.sent && changed) {
       panel.classList.add("is-changed");
-      panel.appendChild(h("p", { class: "send-title", text: "Changed since you sent — send again" }));
-      panel.appendChild(h("p", { text: "You sent your answers on " + whenText(state.sent.at) + ", then changed them. Press Send again so " + ORG + " has the latest; the latest one counts." }));
+      panel.appendChild(h("p", { class: "send-title", text: T("changedTitle") }));
+      panel.appendChild(h("p", { text: T("changedText", { when: whenText(state.sent.at) }) }));
     } else if (state.sent) {
       panel.classList.add("is-sent");
-      panel.appendChild(h("p", { class: "send-title", text: state.sent.delivery === "archived" ? "Saved by " + ORG : "Sent to " + ORG }));
-      panel.appendChild(h("p", { text: (state.sent.delivery === "archived" ? "The manager email could not be sent. Give your manager this reference to find your saved choices. " : "") + "On " + whenText(state.sent.at) + ". Reference " + state.sent.submissionId + ". If you change an answer, send again; the latest one counts." }));
+      panel.appendChild(h("p", { class: "send-title", text: state.sent.delivery === "archived" ? T("archivedTitle") : T("sentTitle") }));
+      panel.appendChild(h("p", { text: (state.sent.delivery === "archived" ? T("archivedText") + " " : "") + T("sentText", { when: whenText(state.sent.at), ref: state.sent.submissionId }) }));
     } else {
       var open = clientOpen(M.summary(state.answers)).length;
-      panel.appendChild(h("p", { class: "send-title", text: "Ready to send?" }));
-      panel.appendChild(h("p", { text: "When you are happy with your answers, press Send to " + ORG + " below." +
-        (open ? " " + open + (open === 1 ? " question is" : " questions are") + " still open; you can send now and send again later." : "") }));
+      panel.appendChild(h("p", { class: "send-title", text: T("readyTitle") }));
+      panel.appendChild(h("p", { text: T("readyText") }));
+      panel.appendChild(h("p", { class: open ? "send-open" : "send-done", text: open ? (open === 1 ? T("incompleteOne") : T("incompleteMany", { n: open })) : T("complete") }));
     }
     if (scroll) {
       panel.scrollIntoView({ block: "nearest" });
@@ -1536,22 +1620,20 @@
     var s = state.sent;
     var sum = M.summary(state.answers);
     main.appendChild(h("div", { class: "sent-mark", "aria-hidden": "true", text: "✓" }));
-    main.appendChild(h("h1", { class: "wm-h2", id: "step-title", text: s.delivery === "archived" ? "Saved by " + ORG : "Sent to " + ORG }));
-    main.appendChild(h("p", { class: "lead", text: s.delivery === "archived" ? ORG + " saved your choices, but the email could not be sent. Give your manager the reference below." : "Thank you. " + ORG + " has your choices." }));
+    main.appendChild(h("h1", { class: "wm-h2", id: "step-title", text: s.delivery === "archived" ? T("archivedTitle") : T("thanksTitle") }));
+    main.appendChild(h("p", { class: "lead", text: s.delivery === "archived" ? T("archivedThanks") : T("thanksText") }));
     var dl = h("dl", { class: "sent-facts" });
     function fact(k, v) { if (v) { dl.appendChild(h("dt", { text: k })); dl.appendChild(h("dd", { text: v })); } }
-    fact("Sent", whenText(s.at));
-    fact("Reference", s.submissionId);
+    fact(T("factSent"), whenText(s.at));
+    fact(T("factReference"), s.submissionId);
     globalThis.SpecEngine.linkFields(SPEC).forEach(function (f) { fact(f.label, String(state.answers[f.question] || "").trim()); });
-    fact("Model", SPEC.model);
+    fact(T("factModel"), SPEC.model);
     var left = clientOpen(sum).length;
-    fact("Answers", left ? left + (left === 1 ? " question" : " questions") + " still open" : "Every question answered");
+    fact(T("factOpen"), left ? (left === 1 ? T("factOpenOne") : T("factOpenMany", { n: left })) : T("factDone"));
     main.appendChild(dl);
     main.appendChild(saveCopyButton());
-    main.appendChild(h("p", { class: "note", id: "sent-again", text: LINK
-      ? "You can reopen this same link, change answers and send again — the latest one counts."
-      : "You can come back to this page, change answers and send again — the latest one counts." }));
-    main.appendChild(h("p", { class: "hint", text: "Your answers stay saved on this device." }));
+    main.appendChild(h("p", { class: "note", id: "sent-again", text: LINK ? T("revision") : T("revisionNoLink") }));
+    main.appendChild(h("p", { class: "hint", text: T("keptHere") }));
   }
 
   // ---- events ---------------------------------------------------------------
@@ -1652,12 +1734,12 @@
       SPEC.brand && SPEC.brand.logo ? h("img", { src: SPEC.brand.logo, alt: SPEC.brand.logoAlt || "" }) : h("span")
     ])]));
     var main = h("main", { id: "main" });
-    main.appendChild(h("h1", { class: "wm-h2", text: "Finishes and options for your " + ORG + " studio" }));
-    main.appendChild(h("p", { class: "lead", text: "This is where " + ORG + " clients choose the finishes and options for their studio. Each client gets a personal link to their own form." }));
-    if (linkNote) main.appendChild(h("p", { class: "nolink-warn", role: "status", text: "This link is not complete: part of it was probably cut off when it was copied." }));
-    main.appendChild(h("h2", { class: "wm-h3 nolink-h", text: "How to start" }));
-    main.appendChild(h("p", { class: "nolink-p", text: "Open the personal link your " + ORG + " manager sent you. Your form opens with your details already filled in." }));
-    main.appendChild(h("p", { class: "nolink-p", text: "No link yet, or it does not open? Ask your " + ORG + " manager to send it again." }));
+    main.appendChild(h("h1", { class: "wm-h2", text: T("noLinkTitle") }));
+    main.appendChild(h("p", { class: "lead", text: T("noLinkLead") }));
+    if (linkNote) main.appendChild(h("p", { class: "nolink-warn", role: "status", text: T("noLinkCut") }));
+    main.appendChild(h("h2", { class: "wm-h3 nolink-h", text: T("noLinkHow") }));
+    main.appendChild(h("p", { class: "nolink-p", text: T("noLinkOpen") }));
+    main.appendChild(h("p", { class: "nolink-p", text: T("noLinkAsk") }));
     if (SPEC.brand && SPEC.brand.footer) main.appendChild(h("p", { class: "page-ref nolink-foot", text: SPEC.brand.footer }));
     app.appendChild(main);
   }
