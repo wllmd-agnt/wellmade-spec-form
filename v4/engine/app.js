@@ -769,34 +769,42 @@
     return true;
   }
 
-  function previewBlock(isStatic) {
+  // copy: a second pinned preview further down the step (over the deck boards); ids get "-2".
+  function previewBlock(isStatic, copy) {
     if (!PV) return null;
     var c = PV.crop || [0, 0, 4, 3];
-    return h("section", { class: "finish-preview" + (isStatic ? " static" : ""), id: "finish-preview" }, [
+    var suf = copy ? "-2" : "";
+    return h("section", { class: "finish-preview" + (isStatic ? " static" : "") + (copy ? " pv-copy" : ""), id: "finish-preview" + suf }, [
       h("button", { type: "button", class: "pv-open", "data-action": "zoom", "aria-label": "Show the finish preview bigger" }, [
-        h("canvas", { id: "preview-canvas", width: c[2], height: c[3], role: "img", "aria-label": PV.alt || "Finish preview" })
+        h("canvas", { id: "preview-canvas" + suf, width: c[2], height: c[3], role: "img", "aria-label": PV.alt || "Finish preview" })
       ]),
       h("div", { class: "pv-cap" }, [
-        h("div", { id: "preview-picked", "aria-live": "polite" }),
+        h("div", { id: "preview-picked" + suf, "aria-live": copy ? null : "polite" }),
         PV.caption ? h("p", { class: "pv-note", text: PV.caption }) : null
       ])
     ]);
   }
 
   function paintPreview() {
-    var root = document.getElementById("finish-preview");
-    if (!root) return;
+    if (!document.getElementById("finish-preview")) return;
     var stateNow = M.previewState(state.answers);
-    var picked = document.getElementById("preview-picked");
-    picked.textContent = "";
-    if (!stateNow.picked && PV.empty) picked.appendChild(h("p", { class: "pv-line", text: PV.empty }));
-    else stateNow.layers.forEach(function (l) {
-      picked.appendChild(h("p", { class: "pv-line" }, [
-        h("span", { class: "pv-name", text: l.name + ": " }),
-        h("b", { text: l.label || T("notPicked") })
-      ]));
+    ["", "-2"].forEach(function (suf) {
+      var picked = document.getElementById("preview-picked" + suf);
+      if (!picked) return;
+      picked.textContent = "";
+      if (!stateNow.picked && PV.empty) picked.appendChild(h("p", { class: "pv-line", text: PV.empty }));
+      else stateNow.layers.forEach(function (l) {
+        picked.appendChild(h("p", { class: "pv-line" }, [
+          h("span", { class: "pv-name", text: l.name + ": " }),
+          h("b", { text: l.label || T("notPicked") })
+        ]));
+      });
     });
-    pvLoad(function () { pvDraw(document.getElementById("preview-canvas")); });
+    pvLoad(function () {
+      pvDraw(document.getElementById("preview-canvas"));
+      var c2 = document.getElementById("preview-canvas-2");
+      if (c2) pvDraw(c2);
+    });
   }
 
   // ---- repaint after an answer changes (no full re-render) ------------------
@@ -847,33 +855,61 @@
     paintDeckEstimate();
   }
 
-  // The pinned preview stays over the page only down to the last question that can still change it
-  // (Kirill and Ilya, Dec 15). With the entry step only that is the stain, so the preview scrolls
-  // away at the deck plans; once a deck is chosen, it stays over the deck boards too. Done by
-  // wrapping the preview and those questions in one block: "position: sticky" ends with the block.
+  // The pinned preview stays over the page only while the questions under it can change it
+  // (Kirill and Ilya, Dec 15). With the entry step only that is the stain: the preview scrolls away
+  // at the deck plans. Once a deck is chosen, the plans scroll by without it, and a second copy pins
+  // again over the deck boards and leaves with them. Each pinned stretch is one wrapper block,
+  // because "position: sticky" ends with its block.
+  var pvZoneKey = "";
   function placePvZone() {
     var pvEl = document.getElementById("finish-preview");
     var main = document.getElementById("main");
     if (!PV || !pvEl || !main || pvEl.classList.contains("static")) return;
-    var last = null;
+    function top(el) {
+      while (el && el.parentNode && el.parentNode !== main) el = el.parentNode;
+      return el && el.parentNode === main ? el : null;
+    }
+    function shown(el) { return el && !el.hidden && el.nodeType === 1 && el.offsetHeight > 0; }
+    // Unwrap first, so the order of blocks is plain again.
+    function unwrap() {
+      var zones = main.querySelectorAll(".pv-zone");
+      for (var z = 0; z < zones.length; z++) {
+        while (zones[z].firstChild) main.insertBefore(zones[z].firstChild, zones[z]);
+        main.removeChild(zones[z]);
+      }
+    }
+    var blocks = [];
     (PV.layers || []).forEach(function (l) {
       var b = document.getElementById("q-" + l.question);
       if (!b || b.hidden || M.isInactive(l.question, state.answers)) return;
-      while (b.parentNode && b.parentNode !== main && !b.parentNode.classList.contains("pv-zone")) b = b.parentNode;
-      if (!last || (last.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) last = b;
+      blocks.push({ id: l.question, el: b });
     });
-    var zone = main.querySelector(".pv-zone");
-    if (zone && last && zone.lastElementChild === last) return;
+    blocks.sort(function (x, y) { return x.el.compareDocumentPosition(y.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
+    var key = blocks.map(function (x) { return x.id; }).join(",");
+    if (key === pvZoneKey && main.querySelector(".pv-zone")) return;
+    pvZoneKey = key;
     var focused = document.activeElement;
-    if (zone) {
-      while (zone.firstChild) main.insertBefore(zone.firstChild, zone);
-      main.removeChild(zone);
+    unwrap();
+    var copy = document.getElementById("finish-preview-2");
+    if (copy) copy.parentNode.removeChild(copy);
+    if (!blocks.length || pvEl.parentNode !== main) return;
+    // Group the blocks: a new pinned stretch starts after anything else visible in between.
+    var groups = [[top(blocks[0].el)]];
+    for (var k = 1; k < blocks.length; k++) {
+      var prev = groups[groups.length - 1][groups[groups.length - 1].length - 1], cur = top(blocks[k].el);
+      var gap = false;
+      for (var n = prev.nextElementSibling; n && n !== cur; n = n.nextElementSibling) if (shown(n) && !n.classList.contains("rule-note")) gap = true;
+      if (gap) groups.push([cur]); else groups[groups.length - 1].push(cur);
     }
-    if (!last || pvEl.parentNode !== main) return;
-    zone = h("div", { class: "pv-zone" });
-    main.insertBefore(zone, pvEl);
-    var stop = last.nextSibling;
-    while (zone.nextSibling && zone.nextSibling !== stop) zone.appendChild(zone.nextSibling);
+    groups.forEach(function (g, gi) {
+      var head = gi === 0 ? pvEl : null;
+      if (gi === 1) { head = previewBlock(false, true); main.insertBefore(head, g[0]); }
+      if (!head) return; // only one copy: a third stretch would scroll without it
+      var zone = h("div", { class: "pv-zone" });
+      main.insertBefore(zone, head);
+      var stop = g[g.length - 1].nextSibling;
+      while (zone.nextSibling && zone.nextSibling !== stop) zone.appendChild(zone.nextSibling);
+    });
     if (focused && focused !== document.activeElement && document.contains(focused) && focused.focus) focused.focus({ preventScroll: true });
   }
 
