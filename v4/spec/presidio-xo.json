@@ -67,6 +67,7 @@
     "alt": "Presidio studio with the picked stain on the facade and the picked decking on the deck.",
     "caption": "Approximate colors",
     "empty": "Select a stain to preview your studio.",
+    "stickUntil": "floor",
     "layers": [
       {
         "id": "facade",

@@ -194,11 +194,13 @@
     var root = document.documentElement.style;
     // The logo and progress line scroll away; only the step buttons stay pinned.
     // --top-hide = how far the header slides up; --header-h = what stays visible.
+    // offsetTop/offsetHeight, not getBoundingClientRect: on a laptop the page has html { zoom: 1.2 },
+    // and the rect is in zoomed pixels, so the pinned preview sat 20% too low and left a gap (Kirill, Dec 15).
     var nav = top ? top.querySelector(".steps") : null;
     var hide = nav ? nav.offsetTop : 0;
     root.setProperty("--top-hide", hide + "px");
-    if (top) root.setProperty("--header-h", (Math.ceil(top.getBoundingClientRect().height) - hide) + "px");
-    root.setProperty("--preview-h", pv ? Math.ceil(pv.getBoundingClientRect().height) + "px" : "0px");
+    if (top) root.setProperty("--header-h", (top.offsetHeight - hide) + "px");
+    root.setProperty("--preview-h", pv ? pv.offsetHeight + "px" : "0px");
   }
   window.addEventListener("resize", measure);
   if (typeof ResizeObserver !== "undefined") {
@@ -1262,6 +1264,15 @@
     else {
       if (step.showPreview) main.appendChild(previewBlock(false));
       renderItems(step, main, heroItem);
+      // preview.stickUntil: the pinned preview stays only over the questions before this one
+      // (stain and deck); from the floor on it scrolls away with the page (Kirill, Dec 15).
+      var pvEl = step.showPreview ? main.querySelector("#finish-preview") : null;
+      var stopEl = pvEl && PV.stickUntil ? main.querySelector("#q-" + PV.stickUntil) : null;
+      if (pvEl && stopEl && stopEl.parentNode === main) {
+        var zone = h("div", { class: "pv-zone" });
+        main.insertBefore(zone, pvEl);
+        while (zone.nextSibling && zone.nextSibling !== stopEl) zone.appendChild(zone.nextSibling);
+      }
     }
     // What the estimate is and is not is written once, in the price block on Review (0.3.9:
     // no fine print under the other steps).

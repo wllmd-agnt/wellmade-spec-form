@@ -813,3 +813,23 @@ body.zoom-open { overflow: hidden; }
 .photo-note { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1 / 1; display: flex; align-items: center; pointer-events: none; }
 .photo-note span { display: block; width: 100%; padding: 7px 8px; box-sizing: border-box; background: rgba(255, 255, 255, .8);
   color: #5b6667; font-size: 12px; line-height: 1.25; font-weight: 500; letter-spacing: .3px; text-align: center; }
+
+/* Laptop, Kirill Dec 15: more room for the choices. Swatches in one row of small tiles (five stains
+   fit one line), smaller step buttons, a thin pinned preview, and one short bottom bar. */
+@media screen and (min-width: 640px) {
+  .photos:not(.drawings) { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+}
+@media screen and (min-width: 900px) {
+  .steps { padding-top: 8px; padding-bottom: 8px; gap: 6px; }
+  .step-jump { min-height: 34px; padding: 0 14px; }
+  .finish-preview:not(.static) { margin-top: 8px; padding-top: 4px; padding-bottom: 4px; }
+  .finish-preview:not(.static) .pv-open canvas { height: 88px; }
+  .bar { display: flex; align-items: center; gap: 16px; padding: 8px max(20px, calc((100% - 760px) / 2)) calc(8px + env(safe-area-inset-bottom)); }
+  .bar-est { flex: 1; min-width: 0; margin: 0; max-width: none; }
+  .bar-in { flex: 0 0 auto; margin: 0; max-width: none; }
+  .bar .wm-btn { flex: 0 0 auto; width: 140px; min-height: 38px; }
+  .bar .send-btn { width: 200px; }
+  .est-v { font-size: 18px; }
+  main { padding-bottom: 88px; }
+  .has-est main { padding-bottom: 88px; }
+}
