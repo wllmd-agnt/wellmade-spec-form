@@ -243,6 +243,7 @@
     }, [
       h("span", { class: "badge", "aria-hidden": "true", text: "✓" }),
       h("img", { src: opt.image, alt: "", "aria-hidden": "true" }),
+      opt.imageNote ? h("span", { class: "photo-note", "aria-hidden": "true" }, [h("span", { text: opt.imageNote })]) : null,
       h("span", { class: "name", text: opt.label }),
       opt.text ? h("span", { class: "photo-text", text: opt.text }) : null,
       st.tag ? quoteTag(st, h("span", { class: "wm-tag", text: st.tag })) : null,

@@ -808,3 +808,8 @@ body.zoom-open { overflow: hidden; }
 /* Drawings among the answer pictures keep their shape (a square crop makes the labels unreadable). */
 .thumbs img[src$=".svg"] { width: auto; height: 110px; object-fit: contain; border: 1px solid var(--wm-teal-line); }
 @media print { #print-sheet .thumbs img[src$=".svg"] { width: auto; height: 110px; } }
+
+/* imageNote: a short grey line across a swatch whose picture is a placeholder (e.g. "Updated picture pending"). */
+.photo-note { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1 / 1; display: flex; align-items: center; pointer-events: none; }
+.photo-note span { display: block; width: 100%; padding: 7px 8px; box-sizing: border-box; background: rgba(255, 255, 255, .8);
+  color: #5b6667; font-size: 12px; line-height: 1.25; font-weight: 500; letter-spacing: .3px; text-align: center; }
