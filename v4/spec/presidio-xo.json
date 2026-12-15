@@ -1,6 +1,6 @@
 {
   "specId": "presidio-xo",
-  "specVersion": "0.5.0",
+  "specVersion": "0.5.1",
   "formName": "Wellmade Presidio XO spec",
   "title": "Presidio spec sheet",
   "pageTitle": "Presidio spec sheet · Wellmade",
@@ -67,7 +67,7 @@
     "alt": "Presidio studio with the picked stain on the facade and the picked decking on the deck.",
     "caption": "Approximate colors",
     "empty": "Select a stain to preview your studio.",
-    "stickUntil": "floor",
+    "stickUntil": "deckConfig",
     "layers": [
       {
         "id": "facade",
