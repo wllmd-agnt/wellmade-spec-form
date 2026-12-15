@@ -840,10 +840,41 @@
       var note = document.getElementById("rule-note-" + rule._index);
       if (note) note.hidden = M.activeOptionRules(rule.question, state.answers).indexOf(rule) < 0;
     });
+    placePvZone();
     paintPlans();
     paintPreview();
     paintEstimate();
     paintDeckEstimate();
+  }
+
+  // The pinned preview stays over the page only down to the last question that can still change it
+  // (Kirill and Ilya, Dec 15). With the entry step only that is the stain, so the preview scrolls
+  // away at the deck plans; once a deck is chosen, it stays over the deck boards too. Done by
+  // wrapping the preview and those questions in one block: "position: sticky" ends with the block.
+  function placePvZone() {
+    var pvEl = document.getElementById("finish-preview");
+    var main = document.getElementById("main");
+    if (!PV || !pvEl || !main || pvEl.classList.contains("static")) return;
+    var last = null;
+    (PV.layers || []).forEach(function (l) {
+      var b = document.getElementById("q-" + l.question);
+      if (!b || b.hidden || M.isInactive(l.question, state.answers)) return;
+      while (b.parentNode && b.parentNode !== main && !b.parentNode.classList.contains("pv-zone")) b = b.parentNode;
+      if (!last || (last.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) last = b;
+    });
+    var zone = main.querySelector(".pv-zone");
+    if (zone && last && zone.lastElementChild === last) return;
+    var focused = document.activeElement;
+    if (zone) {
+      while (zone.firstChild) main.insertBefore(zone.firstChild, zone);
+      main.removeChild(zone);
+    }
+    if (!last || pvEl.parentNode !== main) return;
+    zone = h("div", { class: "pv-zone" });
+    main.insertBefore(zone, pvEl);
+    var stop = last.nextSibling;
+    while (zone.nextSibling && zone.nextSibling !== stop) zone.appendChild(zone.nextSibling);
+    if (focused && focused !== document.activeElement && document.contains(focused) && focused.focus) focused.focus({ preventScroll: true });
   }
 
   // ---- estimate ------------------------------------------------------------------
@@ -1264,21 +1295,14 @@
     else {
       if (step.showPreview) main.appendChild(previewBlock(false));
       renderItems(step, main, heroItem);
-      // preview.stickUntil: the pinned preview stays only over the questions before this one
-      // (stain and deck); from the floor on it scrolls away with the page (Kirill, Dec 15).
-      var pvEl = step.showPreview ? main.querySelector("#finish-preview") : null;
-      var stopEl = pvEl && PV.stickUntil ? main.querySelector("#q-" + PV.stickUntil) : null;
-      if (pvEl && stopEl && stopEl.parentNode === main) {
-        var zone = h("div", { class: "pv-zone" });
-        main.insertBefore(zone, pvEl);
-        while (zone.nextSibling && zone.nextSibling !== stopEl) zone.appendChild(zone.nextSibling);
-      }
+
     }
     // What the estimate is and is not is written once, in the price block on Review (0.3.9:
     // no fine print under the other steps).
     var withEst = BASE > 0 && state.view !== "sent";
     app.classList.toggle("has-est", withEst);
     app.appendChild(main);
+    placePvZone();
 
     var bar = h("div", { class: "bar" });
     if (withEst) bar.appendChild(estimateBar());
