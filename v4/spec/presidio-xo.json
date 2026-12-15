@@ -471,7 +471,7 @@
               "label": "Trex Select – Pebble Grey",
               "tag": "Included",
               "image": "images/decking-1.jpg",
-              "color": "#898786"
+              "color": "#8c8482"
             },
             {
               "id": "trex-select-saddle",
@@ -479,7 +479,7 @@
               "label": "Trex Select – Saddle",
               "tag": "Included",
               "image": "images/decking-2.jpg",
-              "color": "#85593c"
+              "color": "#8a5d3f"
             },
             {
               "id": "trex-transcend-havana-gold",
@@ -487,7 +487,7 @@
               "label": "Trex Transcend – Havana Gold",
               "tag": "+$12/sq ft",
               "image": "images/decking-3.jpg",
-              "color": "#856c54"
+              "color": "#966240"
             },
             {
               "id": "trex-transcend-spiced-rum",
@@ -495,7 +495,7 @@
               "label": "Trex Transcend – Spiced Rum",
               "tag": "+$12/sq ft",
               "image": "images/decking-4.jpg",
-              "color": "#6a5244"
+              "color": "#804b38"
             },
             {
               "id": "timbertech-ashwood",
@@ -503,7 +503,7 @@
               "label": "TimberTech – Ashwood",
               "tag": "+$18/sq ft",
               "image": "images/decking-5.jpg",
-              "color": "#756a5e"
+              "color": "#73685c"
             },
             {
               "id": "timbertech-dark-roast",
@@ -511,7 +511,7 @@
               "label": "TimberTech – Dark Roast",
               "tag": "+$18/sq ft",
               "image": "images/decking-6.jpg",
-              "color": "#6f5846"
+              "color": "#4e3a29"
             },
             {
               "id": "custom",
@@ -642,7 +642,9 @@
           "id": "portableAcCard",
           "kind": "card",
           "title": "Client-Provided Portable AC Installation",
-          "text": "Wellmade will provide a dedicated exhaust vent and install your compatible, client-provided portable air conditioner. AC unit not included. Compatibility must be confirmed before installation."
+          "text": "Wellmade will provide a dedicated exhaust vent and install your compatible, client-provided portable air conditioner. AC unit not included. Compatibility must be confirmed before installation.",
+          "image": "images/picture-needed.svg",
+          "alt": "Picture needed: a photo of the portable AC installation is not available yet."
         },
         {
           "id": "portableAc",
@@ -738,8 +740,8 @@
           "kind": "card",
           "title": "Full-Height Fixed Window",
           "text": "Add more natural light and outdoor views with an additional full-height fixed window. $4,900 each.",
-          "image": "images/window-fixed.jpg",
-          "alt": "Full-height fixed glass at the corner of a Presidio studio."
+          "image": "images/picture-needed.svg",
+          "alt": "Picture needed: a photo of the full-height fixed window is not available yet."
         },
         {
           "id": "fixedWindows",
