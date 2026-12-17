@@ -549,20 +549,17 @@
             {
               "id": "light-gray",
               "label": "Light Gray Waterproof Laminate",
-              "image": "images/floor-1.jpg",
-              "imageNote": "Updated picture pending"
+              "image": "images/floor-1.jpg"
             },
             {
               "id": "dark-gray",
               "label": "Dark Gray Waterproof Laminate",
-              "image": "images/floor-2.jpg",
-              "imageNote": "Updated picture pending"
+              "image": "images/floor-2.jpg"
             },
             {
               "id": "white-oak",
               "label": "White Oak Engineered Hardwood",
-              "image": "images/floor-3.jpg",
-              "imageNote": "Updated picture pending"
+              "image": "images/floor-3.jpg"
             },
             {
               "id": "client-provided",
