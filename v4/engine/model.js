@@ -108,8 +108,15 @@
         upgrade: area === null || !rate ? null : Math.round(area * rate)
       };
     }
+    // "priceRequires": the option has its list price only while another option is selected; otherwise it is
+    // a custom quote. A string names an option of the same question; {question, option} names one in another
+    // question (Ian, Dec 21: Ethernet is $1,350 with the Wellmade hardwired connection, a custom quote without it).
     function needsQuote(qq, opt, a) {
-      return opt.priceRequires && effective(qq, a).indexOf(opt.priceRequires) < 0;
+      var r = opt.priceRequires;
+      if (!r) return false;
+      if (typeof r === "string") return effective(qq, a).indexOf(r) < 0;
+      var other = q(r.question);
+      return !other || effective(other, a).indexOf(r.option) < 0;
     }
 
     // ---- helpers ------------------------------------------------------------
