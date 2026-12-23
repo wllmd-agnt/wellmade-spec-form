@@ -736,6 +736,20 @@
     return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
   }
 
+  // A model photo that cannot show the picked colors yet says so across the picture (Ilya, Dec 23), so it is clear
+  // the choice works and only the pictures are missing. Drawn on the canvas, so the enlarged view and the PDF match.
+  function pvPendingBand(g, w, hgt) {
+    var size = Math.round(w * 0.05), band = Math.round(size * 2.2);
+    var font = getComputedStyle(document.body).fontFamily || "sans-serif";
+    g.fillStyle = "rgba(255, 255, 255, 0.82)";
+    g.fillRect(0, Math.round((hgt - band) / 2), w, band);
+    g.fillStyle = "#5b6667";
+    g.font = "500 " + size + "px " + font;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(PV.pending, w / 2, hgt / 2);
+  }
+
   // Draw the current answers onto a canvas sized to the crop. Returns false if nothing could be drawn.
   function pvDraw(canvas) {
     if (!PV || !canvas) return false;
@@ -746,6 +760,7 @@
     if (!pv.src) {
       if (!pv.img) return false;
       g.drawImage(pv.img, -c[0], -c[1]);
+      if (PV.pending) pvPendingBand(g, c[2], c[3]);
       return true;
     }
     var layers = M.previewState(state.answers).layers;

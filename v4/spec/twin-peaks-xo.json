@@ -65,7 +65,8 @@
       507
     ],
     "alt": "Twin Peaks studio photo. The finishes you select are listed under it.",
-    "caption": "Photo of this model. Its colors do not change yet.",
+    "caption": "Photo of this model. Renders that show your colors are on the way.",
+    "pending": "Color preview pending",
     "empty": "Select a stain to preview your studio.",
     "recolor": false,
     "layers": [
