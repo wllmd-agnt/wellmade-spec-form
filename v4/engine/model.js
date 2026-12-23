@@ -71,7 +71,10 @@
 
     // Corner-deck dimensions and prices come from this model's spec. The sketch
     // estimates the wall setback from the published standard area; the standard area and fixed price come from the quote.
-    var deckSpec = PRICES && PRICES.cornerDeck;
+    // 0.6: a model with a straight custom deck has prices.straightDeck instead (one dimension A, the depth from the
+    // front, times the deck's length); a model with no deck (Lombard) has neither.
+    var deckSpec = PRICES && (PRICES.cornerDeck || PRICES.straightDeck) || null;
+    var deckShape = PRICES && PRICES.cornerDeck ? "corner" : PRICES && PRICES.straightDeck ? "straight" : null;
     function feet(value, max) {
       var text = String(value || "").trim().replace(/\s*(?:feet|ft|′|')$/i, "").trim();
       if (!/^(?:[0-9]+(?:[.,][0-9]{0,2})?|[.,][0-9]{1,2})$/.test(text)) return null;
@@ -86,6 +89,27 @@
       var area = null;
       var invalid = {};
       var standard = a.deckConfig === "standard";
+      var stdOpt = option(q("deckConfig"), "standard");
+      var stdPrice = stdOpt && typeof stdOpt.price === "number" ? stdOpt.price : null;
+      if (deckShape === "straight") {
+        // Straight deck: area = length × A. A standard deck without a confirmed package price is a custom quote,
+        // and so is its board upgrade (Ian, Dec 12: confirm model-specific areas before pricing upgrades).
+        if (a.deckConfig === "custom") {
+          var depth = feet(a.dimA, d.depthMax);
+          if (String(a.dimA || "").trim() && depth === null) invalid.dimA = d.depthMax;
+          if (depth !== null) {
+            standard = stdPrice !== null && depth === d.standardDepth;
+            area = Math.round((d.length * depth + 1e-10) * 100) / 100;
+          }
+        }
+        if (standard) area = d.standardArea;
+        var quoted = standard && stdPrice === null;
+        return {
+          area: area, rate: rate, standard: standard, invalid: invalid, shape: "straight", quoted: quoted,
+          base: area === null || quoted ? null : standard ? stdPrice : Math.round(area * d.customRate),
+          upgrade: area === null || !rate || quoted ? null : Math.round(area * rate)
+        };
+      }
       if (a.deckConfig === "custom") {
         var front = feet(a.dimA, d.frontMax);
         var side = feet(a.dimB, d.sideMax);
@@ -103,7 +127,7 @@
       }
       if (standard) area = d.standardArea;
       return {
-        area: area, rate: rate, standard: standard, invalid: invalid,
+        area: area, rate: rate, standard: standard, invalid: invalid, shape: "corner", quoted: false,
         base: area === null ? null : standard ? option(q("deckConfig"), "standard").price : Math.round(area * d.customRate),
         upgrade: area === null || !rate ? null : Math.round(area * rate)
       };
@@ -684,8 +708,13 @@
 
   // "#id=...&name=...&to=..." from a link id, {param: text} and an optional list of result
   // recipients (emails). Empty values are left out.
+  // 0.6: "model=<spec id>" names the studio model. A link without it opens the default model (Presidio XO), so
+  // every link sent before 0.6 opens what it opened then; links for the default model leave it out too.
+  var LINK_MODEL_PARAM = "model";
+  var DEFAULT_MODEL = "presidio-xo";
   function linkHash(spec, id, byParam, recipients, manager, price) {
     var parts = ["id=" + encodePart(id)];
+    if (spec && spec.specId && spec.specId !== DEFAULT_MODEL) parts.push(LINK_MODEL_PARAM + "=" + encodePart(spec.specId));
     linkFields(spec).forEach(function (f) {
       var v = cleanLinkValue(byParam && byParam[f.param]);
       if (v) parts.push(encodePart(f.param) + "=" + encodePart(v));
@@ -770,6 +799,17 @@
     return { good: good, bad: bad };
   }
 
+  // The model a link names (its "model=" value, or the default), before any spec is loaded: the page uses it to
+  // pick the spec file. Only ids from the published list are taken; anything else falls back to the default,
+  // and readLink then reports the link as not matching this form.
+  function modelFromHash(hash, models) {
+    var m = /(?:^|[#&])model=([^&]*)/.exec(String(hash || ""));
+    var id = m ? decodePart(m[1]) : "";
+    var list = (models && models.list) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return id;
+    return (models && models.default) || DEFAULT_MODEL;
+  }
+
   // Read a fragment: null when there is none; {error: "..."} when it is not a usable link;
   // else {id, values: {questionId: text}} (only the fields the spec declares).
   function readLink(spec, hash) {
@@ -784,6 +824,7 @@
       if (k != null && v != null && !(k in p)) p[k] = v;
     });
     if (!LINK_ID_RE.test(p.id || "")) return { error: "This link is not complete. The form opened without the client details." };
+    if ((p[LINK_MODEL_PARAM] || DEFAULT_MODEL) !== spec.specId) return { error: "This link names a studio model this form does not have. Please ask your Project Advisor for a new link." };
     var values = {};
     linkFields(spec).forEach(function (f) {
       var v = f.param in p ? cleanLinkValue(p[f.param]) : "";
@@ -810,6 +851,7 @@
     LINK_TO_PARAM: LINK_TO_PARAM, RECIPIENTS_MAX: RECIPIENTS_MAX,
     parseRecipients: parseRecipients, checkRecipients: checkRecipients,
     LINK_MANAGER_PARAMS: LINK_MANAGER_PARAMS, cleanManager: cleanManager, bookUrl: bookUrl,
-    LINK_PRICE_PARAM: LINK_PRICE_PARAM, cleanPrice: cleanPrice, LINK_NOTES_PARAM: LINK_NOTES_PARAM
+    LINK_PRICE_PARAM: LINK_PRICE_PARAM, cleanPrice: cleanPrice, LINK_NOTES_PARAM: LINK_NOTES_PARAM,
+    LINK_MODEL_PARAM: LINK_MODEL_PARAM, DEFAULT_MODEL: DEFAULT_MODEL, modelFromHash: modelFromHash
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

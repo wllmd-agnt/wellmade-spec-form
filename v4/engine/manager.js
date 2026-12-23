@@ -55,12 +55,17 @@
     SPEC.brand && SPEC.brand.logo ? h("img", { src: SPEC.brand.logo, alt: SPEC.brand.logoAlt || "" }) : h("span"),
     h("p", { class: "eyebrow", text: "Project Advisor" })
   ]), h("div", { class: "internal-strip", role: "note" }, [
-    h("p", { class: "internal-label", text: "Internal page · Wellmade staff only · Version 0.5" }),
+    h("p", { class: "internal-label", text: "Internal page · Wellmade staff only · Version 0.6" }),
     h("p", { class: "internal-text", text: "Do not send this page to a client. It makes the personal link you send them." })
   ])]);
   var main = h("main", { id: "main" });
   main.appendChild(h("h1", { class: "wm-h2", text: "Create a client link" }));
-  main.appendChild(h("p", { class: "model", text: SPEC.model }));
+  // 0.6: the studio model of the link. The list is spec/models.js; the link carries "model=<id>" for every
+  // model but the default (Presidio XO), so links for it read as they did before 0.6.
+  var MODELS = (globalThis.SPEC_MODELS && globalThis.SPEC_MODELS.list) || [];
+  var chosen = SPEC.specId;
+  var modelLine = h("p", { class: "model", id: "model-line", text: SPEC.model });
+  main.appendChild(modelLine);
   main.appendChild(h("p", { class: "lead", text: "Type the client's details and press Create link. Copy the link and send it to the client. When they open it, the form already has these details." }));
 
   if (!FIELDS.length) {
@@ -73,6 +78,22 @@
   var form = h("form", { class: "mgr-form", novalidate: "novalidate" });
   var inputs = {};
   var M = E.createModel(SPEC);
+  var modelSel = null;
+  if (MODELS.length > 1) {
+    modelSel = h("select", { class: "wm-input", id: "m-model", name: "model", "aria-describedby": "help-model" });
+    MODELS.forEach(function (m) { modelSel.appendChild(h("option", { value: m.id, text: m.name + " · " + m.line })); });
+    modelSel.value = chosen;
+    form.appendChild(h("div", { class: "mgr-model" }, [
+      h("label", { class: "wm-h3 field-label", for: "m-model", text: "Studio model" }),
+      h("p", { class: "hint", id: "help-model", text: "The client's form opens for this model and door side: its photo, plans, outlet spots and deck." }),
+      h("div", { class: "field" }, [modelSel])
+    ]));
+    modelSel.addEventListener("change", function () {
+      chosen = modelSel.value;
+      var m = MODELS.filter(function (x) { return x.id === chosen; })[0];
+      modelLine.textContent = m ? m.line : "";
+    });
+  }
   FIELDS.forEach(function (f) {
     var id = "m-" + f.param;
     var q = M.question(f.question) || {};
@@ -223,7 +244,8 @@
       if (typedPrice && !price && !firstBad) firstBad = priceInput;
     }
     if (firstBad) { hideResult(); firstBad.focus(); return; }
-    out.value = formUrl() + E.linkHash(SPEC, newLinkId(), values, recipients, manager, price);
+    var specOfLink = chosen === SPEC.specId ? SPEC : Object.assign({}, SPEC, { specId: chosen });
+    out.value = formUrl() + E.linkHash(specOfLink, newLinkId(), values, recipients, manager, price);
     var nameField = FIELDS[0];
     resultTitle.textContent = "Link for " + (values[nameField.param] || "the client");
     status.textContent = "";

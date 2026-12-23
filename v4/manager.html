@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>Internal · Client link · v0.3</title>
-<link rel="stylesheet" href="wellmade-tokens.css?v=5ced7ca4">
-<link rel="stylesheet" href="styles.css?v=5ced7ca4">
+<link rel="stylesheet" href="wellmade-tokens.css?v=b148310b">
+<link rel="stylesheet" href="styles.css?v=b148310b">
 </head>
 <body>
 <!-- data-form: the form page the link opens, relative to this page. -->
@@ -16,11 +16,13 @@
 <noscript>
   <p>This page needs JavaScript.</p>
 </noscript>
-<!-- The spec: generated from spec/presidio-xo.json by check_spec.py. Its "link" block names the fields. -->
-<script src="spec/presidio-xo.js?v=5ced7ca4"></script>
+<!-- The models (spec/models.js), the engine, then the spec of the model named after # ("model=", none = Presidio XO).
+     Its "link" block names the fields; the page lets the Project Advisor choose the model of the link. -->
+<script src="spec/models.js?v=b148310b"></script>
+<script src="engine/model.js?v=b148310b"></script>
+<script src="engine/pick-model.js?v=b148310b"></script>
 <!-- Delivery settings (receiver address, allowed email domains): not part of the spec. -->
-<script src="site-config.js?v=5ced7ca4"></script>
-<script src="engine/model.js?v=5ced7ca4"></script>
-<script src="engine/manager.js?v=5ced7ca4"></script>
+<script src="site-config.js?v=b148310b"></script>
+<script src="engine/manager.js?v=b148310b"></script>
 </body>
 </html>

@@ -77,6 +77,8 @@
     deckStep: "A standard cedar entry step is included with your studio.",
     deckInvalid: "Enter a number greater than 0 and up to {n} ft, with up to two decimal places. For a larger deck, describe it in Comments and your Project Advisor will quote it.",
     deckBoth: "Enter both dimensions in feet (A up to {a}, B up to {b}). For other sizes or shapes, describe them in Comments for a custom quote.",
+    deckOne: "Enter dimension A in feet (up to {a}). For other sizes or shapes, describe them in Comments for a custom quote.",
+    deckQuoted: "{a}. Your Project Advisor will confirm the price.",
     deckPress: "Press Calculate price to see the price of this deck.",
     deckCalc: "Calculate price", deckPressStatus: "Press Calculate price",
     errOffline: "Could not reach {org}. Check your internet connection, then press Retry.",
@@ -386,7 +388,8 @@
       if (q.id === "dimA" || q.id === "dimB") {
         input.setAttribute("aria-describedby", "error-" + q.id);
         block.appendChild(h("p", { id: "error-" + q.id, class: "hint dimension-error", role: "status", hidden: true }));
-        if (q.id === "dimB") block.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary deck-calc", "data-action": "deck-calc", text: T("deckCalc") }));
+        // the button sits under the last dimension: B for a corner deck, A for a straight one (0.6)
+        if (q.id === (HAS_DIM_B ? "dimB" : "dimA")) block.appendChild(h("button", { type: "button", class: "wm-btn wm-btn--primary deck-calc", "data-action": "deck-calc", text: T("deckCalc") }));
       }
     } else if (q.kind === "lines") {
       var area = h("textarea", { class: "wm-input", id: "f-" + q.id, "data-qid": q.id, placeholder: q.placeholder });
@@ -421,7 +424,7 @@
       q.options.forEach(function (opt) { col.appendChild(choiceButton(q, opt)); });
       block.appendChild(col);
     }
-    if (q.id === "deckConfig" && SPEC.prices && SPEC.prices.cornerDeck) {
+    if (q.id === "deckConfig" && DECK_PRICES) {
       block.appendChild(h("p", { class: "note", id: "deck-estimate", "aria-live": "polite" }));
     }
     return block;
@@ -708,6 +711,7 @@
     function done() { var w = pv.waiting; pv.waiting = []; w.forEach(function (f) { f(); }); }
     im.onload = function () {
       pv.img = im;
+      if (PV.recolor === false) { done(); return; } // 0.6: a model photo without recolor outlines is shown as it is
       var c = pvCrop();
       var cv = document.createElement("canvas");
       cv.width = c[2]; cv.height = c[3];
@@ -922,6 +926,9 @@
   // Custom deck sizes count for prices only after "Calculate price" (or after leaving the step):
   // until then every price on the page treats the deck size as not entered yet.
   var deckCalcDone = true;
+  // 0.6: the deck prices of this model: a corner deck (A and B), a straight deck (A only) or none (Lombard).
+  var DECK_PRICES = SPEC.prices && (SPEC.prices.cornerDeck || SPEC.prices.straightDeck) || null;
+  var HAS_DIM_B = M.questions.some(function (x) { return x.id === "dimB"; });
   function deckHeld() { return !deckCalcDone && state.answers.deckConfig === "custom"; }
   function priceAnswers() {
     if (!deckHeld()) return state.answers;
@@ -942,7 +949,7 @@
     if (!line) return;
     var a = state.answers;
     var deck = M.deckEstimate(a);
-    var container = document.getElementById(a.deckConfig === "custom" ? "q-dimB" : "q-deckConfig");
+    var container = document.getElementById(a.deckConfig === "custom" ? (HAS_DIM_B ? "q-dimB" : "q-dimA") : "q-deckConfig");
     if (container && container !== line.parentNode) container.appendChild(line);
     ["dimA", "dimB"].forEach(function (id) {
       var input = document.getElementById("f-" + id);
@@ -959,13 +966,15 @@
     if (a.deckConfig === "step") {
       line.textContent = T("deckStep");
     } else if (deck.area === null) {
-      var d = SPEC.prices.cornerDeck;
-      line.textContent = T("deckBoth", { a: d.frontMax, b: d.sideMax });
+      var d = DECK_PRICES;
+      line.textContent = deck.shape === "straight" ? T("deckOne", { a: d.depthMax }) : T("deckBoth", { a: d.frontMax, b: d.sideMax });
     } else if (a.deckConfig === "custom" && !deckCalcDone) {
       line.textContent = T("deckPress");
     } else {
+      var kind = deck.shape === "straight" ? (deck.standard ? "Standard deck: " : "Custom deck: ") : (deck.standard ? "Standard corner deck: " : "Custom corner deck: ");
+      var what = kind + deck.area + " sq ft";
+      if (deck.quoted) { line.textContent = T("deckQuoted", { a: what }); return; }
       var cost = deck.base + (deck.upgrade || 0);
-      var what = (deck.standard ? "Standard corner deck: " : "Custom corner deck: ") + deck.area + " sq ft";
       var tail = a.decking === "custom" ? "before custom boards" : deck.rate ? "including your board upgrade" : "with standard boards";
       if (a.deckConfig === "custom") {
         line.className = "note deck-result";
@@ -1808,7 +1817,8 @@
     var main = h("main", { id: "main" });
     main.appendChild(h("h1", { class: "wm-h2", text: T("noLinkTitle") }));
     main.appendChild(h("p", { class: "lead", text: T("noLinkLead") }));
-    if (linkNote) main.appendChild(h("p", { class: "nolink-warn", role: "status", text: T("noLinkCut") }));
+    // 0.6: a link naming a model this site does not have says so; any other broken link reads as cut off
+    if (linkNote) main.appendChild(h("p", { class: "nolink-warn", role: "status", text: /studio model/.test(linkNote) ? linkNote : T("noLinkCut") }));
     main.appendChild(h("h2", { class: "wm-h3 nolink-h", text: T("noLinkHow") }));
     main.appendChild(h("p", { class: "nolink-p", text: T("noLinkOpen") }));
     main.appendChild(h("p", { class: "nolink-p", text: T("noLinkAsk") }));

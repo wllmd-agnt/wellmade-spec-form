@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#108078">
 <title>Spec form</title>
-<link rel="stylesheet" href="wellmade-tokens.css?v=5ced7ca4">
-<link rel="stylesheet" href="styles.css?v=5ced7ca4">
+<link rel="stylesheet" href="wellmade-tokens.css?v=b148310b">
+<link rel="stylesheet" href="styles.css?v=b148310b">
 </head>
 <body>
 <div id="app" class="app"></div>
@@ -14,11 +14,14 @@
 <noscript>
   <p>This form needs JavaScript. It still opens from this folder, with no install and no server.</p>
 </noscript>
-<!-- The spec: generated from spec/presidio-xo.json by check_spec.py. Edit the .json, never the .js. -->
-<script src="spec/presidio-xo.js?v=5ced7ca4"></script>
+<!-- The models this form offers (spec/models.js, made by catalog/tools/build.py), the engine, then the spec of the
+     model the link names ("model=" after #; none = Presidio XO): spec/<model>.js, generated from spec/<model>.json by
+     check_spec.py. Edit the catalog, never the .js. -->
+<script src="spec/models.js?v=b148310b"></script>
+<script src="engine/model.js?v=b148310b"></script>
+<script src="engine/pick-model.js?v=b148310b"></script>
 <!-- Delivery settings (receiver address, allowed email domains): not part of the spec. -->
-<script src="site-config.js?v=5ced7ca4"></script>
-<script src="engine/model.js?v=5ced7ca4"></script>
-<script src="engine/app.js?v=5ced7ca4"></script>
+<script src="site-config.js?v=b148310b"></script>
+<script src="engine/app.js?v=b148310b"></script>
 </body>
 </html>
