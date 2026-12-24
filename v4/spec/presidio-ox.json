@@ -73,12 +73,12 @@
       1280,
       676
     ],
-    "alt": "Presidio studio rendered in the picked stain. A note over the deck says its preview is pending.",
+    "alt": "Presidio studio rendered in the picked stain. A note over the deck says its render is pending.",
     "caption": "Stain shown as rendered",
     "pendingAreas": [
       {
         "id": "deck",
-        "text": "Decking preview pending",
+        "text": "Decking render pending",
         "area": [
           [
             962,
