@@ -57,231 +57,83 @@
     }
   },
   "preview": {
-    "photo": "images/presidio-ox/preview.jpg",
+    "photo": "images/presidio-ox/finish-natural-pine.jpg",
+    "photos": {
+      "stain": {
+        "natural-pine": "images/presidio-ox/finish-natural-pine.jpg",
+        "weathered-brown": "images/presidio-ox/finish-weathered-brown.jpg",
+        "stone-gray": "images/presidio-ox/finish-stone-gray.jpg",
+        "coastal-white": "images/presidio-ox/finish-coastal-white.jpg",
+        "midnight-black": "images/presidio-ox/finish-midnight-black.jpg"
+      }
+    },
     "crop": [
-      40,
-      40,
-      960,
-      507
+      0,
+      0,
+      1280,
+      676
     ],
-    "alt": "Presidio studio with the picked stain on the facade and the picked decking on the deck.",
-    "caption": "Approximate colors",
+    "alt": "Presidio studio rendered in the picked stain. A note over the deck says its preview is pending.",
+    "caption": "Stain shown as rendered",
+    "pendingAreas": [
+      {
+        "id": "deck",
+        "text": "Decking preview pending",
+        "area": [
+          [
+            962,
+            478
+          ],
+          [
+            835,
+            478
+          ],
+          [
+            835,
+            512
+          ],
+          [
+            222,
+            512
+          ],
+          [
+            196,
+            532
+          ],
+          [
+            196,
+            563
+          ],
+          [
+            1096,
+            563
+          ],
+          [
+            1096,
+            532
+          ]
+        ],
+        "textBox": [
+          200,
+          512,
+          890,
+          51
+        ]
+      }
+    ],
     "empty": "Select a stain to preview your studio.",
+    "recolor": false,
     "layers": [
       {
         "id": "facade",
         "name": "Stain",
-        "question": "stain",
-        "add": [
-          [
-            [
-              728,
-              102
-            ],
-            [
-              102,
-              102
-            ],
-            [
-              102,
-              502
-            ],
-            [
-              728,
-              502
-            ]
-          ],
-          [
-            [
-              839,
-              102
-            ],
-            [
-              720,
-              102
-            ],
-            [
-              720,
-              202
-            ],
-            [
-              758,
-              202
-            ]
-          ],
-          [
-            [
-              759,
-              202
-            ],
-            [
-              724,
-              202
-            ],
-            [
-              724,
-              440
-            ],
-            [
-              759,
-              440
-            ]
-          ]
-        ],
-        "cut": [
-          [
-            [
-              724,
-              200
-            ],
-            [
-              436,
-              200
-            ],
-            [
-              436,
-              502
-            ],
-            [
-              724,
-              502
-            ]
-          ],
-          [
-            [
-              360,
-              198
-            ],
-            [
-              183,
-              198
-            ],
-            [
-              183,
-              273
-            ],
-            [
-              360,
-              273
-            ]
-          ],
-          [
-            [
-              363,
-              416
-            ],
-            [
-              99,
-              416
-            ],
-            [
-              99,
-              506
-            ],
-            [
-              363,
-              506
-            ]
-          ],
-          [
-            [
-              586,
-              106
-            ],
-            [
-              560,
-              106
-            ],
-            [
-              560,
-              120
-            ],
-            [
-              586,
-              120
-            ]
-          ],
-          [
-            [
-              291,
-              106
-            ],
-            [
-              266,
-              106
-            ],
-            [
-              266,
-              120
-            ],
-            [
-              291,
-              120
-            ]
-          ]
-        ]
+        "question": "stain"
       },
       {
         "id": "deck",
         "name": "Decking",
         "question": "decking",
-        "offText": "Entry step only. The deck shown is optional.",
-        "add": [
-          [
-            [
-              915,
-              465
-            ],
-            [
-              720,
-              465
-            ],
-            [
-              720,
-              497
-            ],
-            [
-              352,
-              497
-            ],
-            [
-              352,
-              505
-            ],
-            [
-              80,
-              505
-            ],
-            [
-              75,
-              517
-            ],
-            [
-              974,
-              517
-            ]
-          ]
-        ],
-        "cut": [
-          [
-            [
-              771,
-              420
-            ],
-            [
-              723,
-              420
-            ],
-            [
-              723,
-              470
-            ],
-            [
-              771,
-              470
-            ]
-          ]
-        ]
+        "offText": "Entry step only. The deck shown is optional."
       }
     ]
   },

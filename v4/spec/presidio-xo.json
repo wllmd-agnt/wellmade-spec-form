@@ -57,231 +57,83 @@
     }
   },
   "preview": {
-    "photo": "images/preview-presidio.jpg",
+    "photo": "images/presidio-xo/finish-natural-pine.jpg",
+    "photos": {
+      "stain": {
+        "natural-pine": "images/presidio-xo/finish-natural-pine.jpg",
+        "weathered-brown": "images/presidio-xo/finish-weathered-brown.jpg",
+        "stone-gray": "images/presidio-xo/finish-stone-gray.jpg",
+        "coastal-white": "images/presidio-xo/finish-coastal-white.jpg",
+        "midnight-black": "images/presidio-xo/finish-midnight-black.jpg"
+      }
+    },
     "crop": [
-      40,
-      40,
-      960,
-      507
+      0,
+      0,
+      1280,
+      676
     ],
-    "alt": "Presidio studio with the picked stain on the facade and the picked decking on the deck.",
-    "caption": "Approximate colors",
+    "alt": "Presidio studio rendered in the picked stain. A note over the deck says its preview is pending.",
+    "caption": "Stain shown as rendered",
+    "pendingAreas": [
+      {
+        "id": "deck",
+        "text": "Decking preview pending",
+        "area": [
+          [
+            318,
+            478
+          ],
+          [
+            445,
+            478
+          ],
+          [
+            445,
+            512
+          ],
+          [
+            1058,
+            512
+          ],
+          [
+            1084,
+            532
+          ],
+          [
+            1084,
+            563
+          ],
+          [
+            184,
+            563
+          ],
+          [
+            184,
+            532
+          ]
+        ],
+        "textBox": [
+          190,
+          512,
+          890,
+          51
+        ]
+      }
+    ],
     "empty": "Select a stain to preview your studio.",
+    "recolor": false,
     "layers": [
       {
         "id": "facade",
         "name": "Stain",
-        "question": "stain",
-        "add": [
-          [
-            [
-              312,
-              102
-            ],
-            [
-              938,
-              102
-            ],
-            [
-              938,
-              502
-            ],
-            [
-              312,
-              502
-            ]
-          ],
-          [
-            [
-              201,
-              102
-            ],
-            [
-              320,
-              102
-            ],
-            [
-              320,
-              202
-            ],
-            [
-              282,
-              202
-            ]
-          ],
-          [
-            [
-              281,
-              202
-            ],
-            [
-              316,
-              202
-            ],
-            [
-              316,
-              440
-            ],
-            [
-              281,
-              440
-            ]
-          ]
-        ],
-        "cut": [
-          [
-            [
-              316,
-              200
-            ],
-            [
-              604,
-              200
-            ],
-            [
-              604,
-              502
-            ],
-            [
-              316,
-              502
-            ]
-          ],
-          [
-            [
-              680,
-              198
-            ],
-            [
-              857,
-              198
-            ],
-            [
-              857,
-              273
-            ],
-            [
-              680,
-              273
-            ]
-          ],
-          [
-            [
-              677,
-              416
-            ],
-            [
-              941,
-              416
-            ],
-            [
-              941,
-              506
-            ],
-            [
-              677,
-              506
-            ]
-          ],
-          [
-            [
-              454,
-              106
-            ],
-            [
-              480,
-              106
-            ],
-            [
-              480,
-              120
-            ],
-            [
-              454,
-              120
-            ]
-          ],
-          [
-            [
-              749,
-              106
-            ],
-            [
-              774,
-              106
-            ],
-            [
-              774,
-              120
-            ],
-            [
-              749,
-              120
-            ]
-          ]
-        ]
+        "question": "stain"
       },
       {
         "id": "deck",
         "name": "Decking",
         "question": "decking",
-        "offText": "Entry step only. The deck shown is optional.",
-        "add": [
-          [
-            [
-              125,
-              465
-            ],
-            [
-              320,
-              465
-            ],
-            [
-              320,
-              497
-            ],
-            [
-              688,
-              497
-            ],
-            [
-              688,
-              505
-            ],
-            [
-              960,
-              505
-            ],
-            [
-              965,
-              517
-            ],
-            [
-              66,
-              517
-            ]
-          ]
-        ],
-        "cut": [
-          [
-            [
-              269,
-              420
-            ],
-            [
-              317,
-              420
-            ],
-            [
-              317,
-              470
-            ],
-            [
-              269,
-              470
-            ]
-          ]
-        ]
+        "offText": "Entry step only. The deck shown is optional."
       }
     ]
   },
@@ -323,7 +175,7 @@
     }
   },
   "cover": {
-    "image": "images/hero.jpg",
+    "image": "images/presidio-xo/hero.jpg",
     "alt": "Presidio studio with the door on the left, wood front, and a corner deck.",
     "caption": "Your studio: Presidio door on the left (XO).",
     "hello": "Hello {client},",

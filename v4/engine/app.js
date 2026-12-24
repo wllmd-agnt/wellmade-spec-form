@@ -670,11 +670,42 @@
   // spec.preview: one photo, a crop, and layers. Each layer outlines a part of the photo
   // ("add" polygons minus "cut" polygons) and takes the "color" of the option picked in its
   // question. Each pixel keeps its brightness (light, shadow, grain) and takes the new color.
+  // 0.6 renders (Ilya, Dec 23): "photos" {question: {option: picture}} shows the render of the picked option as it is
+  // ("photo" until one is picked), and "pendingAreas" covers the parts a render cannot show yet (the deck) with a band.
+  // The renders load as files when needed, not embedded in the spec.
   var PV = SPEC.preview && SPEC.preview.photo ? SPEC.preview : null;
-  var pv = { img: null, src: null, masks: null, failed: false, waiting: [], cacheKey: "", cache: null };
+  var pv = { img: null, imgs: {}, src: null, masks: null, failed: false, preloaded: false, cacheKey: "", cache: null };
+  var PV_BY = PV && PV.photos ? Object.keys(PV.photos)[0] : null;
+
+  // The picture for the current answers.
+  function pvSrc() {
+    return (PV_BY && PV.photos[PV_BY][state.answers[PV_BY]]) || PV.photo;
+  }
 
   function pvCrop() {
     return PV.crop || [0, 0, pv.img ? pv.img.naturalWidth : 1, pv.img ? pv.img.naturalHeight : 1];
+  }
+
+  // Loads a picture once; cb(img), or cb(null) if it does not load.
+  function pvImage(src, cb) {
+    var e = pv.imgs[src];
+    if (!e) {
+      e = pv.imgs[src] = { done: false, img: null, waiting: [] };
+      var im = new Image();
+      var fin = function () { e.done = true; var w = e.waiting; e.waiting = []; w.forEach(function (f) { f(e.img); }); };
+      im.onload = function () { e.img = im; fin(); };
+      im.onerror = fin;
+      var assets = globalThis.SPEC_ASSETS || {};
+      im.src = assets[src] || src;
+    }
+    if (e.done) cb(e.img); else e.waiting.push(cb);
+  }
+
+  // The other renders, once the first is shown, so a new pick changes the picture at once.
+  function pvPreload() {
+    if (!PV_BY || pv.preloaded) return;
+    pv.preloaded = true;
+    Object.keys(PV.photos[PV_BY]).forEach(function (k) { pvImage(PV.photos[PV_BY][k], function () {}); });
   }
 
   function pvMask(g, layer, c) {
@@ -702,16 +733,14 @@
     return { m: m, meanL: sum / Math.max(n, 1) };
   }
 
+  // Loads the picture for the current answers, then cb(). Recolor: also reads its pixels and outlines once.
   function pvLoad(cb) {
     if (!PV) return;
     if (pv.src || pv.failed) { cb(); return; }
-    pv.waiting.push(cb);
-    if (pv.waiting.length > 1) return;
-    var im = new Image();
-    function done() { var w = pv.waiting; pv.waiting = []; w.forEach(function (f) { f(); }); }
-    im.onload = function () {
+    pvImage(pvSrc(), function (im) {
+      if (!im) { if (PV.recolor !== false) pv.failed = true; cb(); return; }
       pv.img = im;
-      if (PV.recolor === false) { done(); return; } // 0.6: a model photo without recolor outlines is shown as it is
+      if (PV.recolor === false || pv.src || pv.failed) { cb(); return; } // 0.6: a photo or render shown as it is
       var c = pvCrop();
       var cv = document.createElement("canvas");
       cv.width = c[2]; cv.height = c[3];
@@ -725,11 +754,8 @@
         pv.src = null;
         pv.failed = true; // pixels not readable (e.g. a photo file opened from a folder): show it unrecolored
       }
-      done();
-    };
-    im.onerror = function () { pv.failed = true; done(); };
-    var assets = globalThis.SPEC_ASSETS || {};
-    im.src = assets[PV.photo] || PV.photo;
+      cb();
+    });
   }
 
   function hexRgb(hex) {
@@ -738,18 +764,65 @@
 
   // A model photo that cannot show the picked colors yet says so across the picture (Ilya, Dec 23), so it is clear
   // the choice works and only the pictures are missing. Drawn on the canvas, so the enlarged view and the PDF match.
-  function pvPendingBand(g, w, hgt) {
-    var size = Math.round(w * 0.05), band = Math.round(size * 2.2);
+  var PV_BAND = "rgba(255, 255, 255, 0.82)", PV_BAND_TEXT = "#5b6667";
+  // Text centred at (x, y), at most size px high and maxW wide.
+  function pvBandText(g, text, x, y, size, maxW) {
     var font = getComputedStyle(document.body).fontFamily || "sans-serif";
-    g.fillStyle = "rgba(255, 255, 255, 0.82)";
-    g.fillRect(0, Math.round((hgt - band) / 2), w, band);
-    g.fillStyle = "#5b6667";
+    g.fillStyle = PV_BAND_TEXT;
     g.font = "500 " + size + "px " + font;
-    var fit = g.measureText(PV.pending).width;
-    if (fit > w * 0.9) { size = Math.floor(size * w * 0.9 / fit); g.font = "500 " + size + "px " + font; }
+    var fit = g.measureText(text).width;
+    if (fit > maxW) { size = Math.floor(size * maxW / fit); g.font = "500 " + size + "px " + font; }
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(PV.pending, w / 2, hgt / 2);
+    g.fillText(text, x, y);
+  }
+
+  function pvPendingBand(g, w, hgt) {
+    var size = Math.round(w * 0.05), band = Math.round(size * 2.2);
+    g.fillStyle = PV_BAND;
+    g.fillRect(0, Math.round((hgt - band) / 2), w, band);
+    pvBandText(g, PV.pending, w / 2, hgt / 2, size, w * 0.9);
+  }
+
+  // Renders (Ilya, Dec 23): the same light band over a part of the picture that cannot show the choice yet (the
+  // deck), whatever is picked; the line beside the picture still names the choice. The text sits on a white label
+  // centred on the text box, as large as on the full band (5% of the width) so it reads in the small phone preview;
+  // the label may reach past the area.
+  var PV_LABEL_EDGE = "rgba(91, 102, 103, 0.35)";
+  function pvPendingAreas(g, c) {
+    (PV.pendingAreas || []).forEach(function (a) {
+      g.beginPath();
+      a.area.forEach(function (pt, i) { g[i ? "lineTo" : "moveTo"](pt[0] - c[0], pt[1] - c[1]); });
+      g.closePath();
+      g.fillStyle = PV_BAND;
+      g.fill();
+      var b = a.textBox, box = pvLabelBox(g, a.text, b, c);
+      pvRoundRect(g, box.x, box.y, box.w, box.h, box.h / 2);
+      g.fillStyle = "#fff";
+      g.fill();
+      g.lineWidth = Math.max(2, Math.round(box.size * 0.04));
+      g.strokeStyle = PV_LABEL_EDGE;
+      g.stroke();
+      pvBandText(g, a.text, box.x + box.w / 2, box.y + box.h / 2, box.size, box.w);
+    });
+  }
+  // The label around the text: text 5% of the picture width (smaller if wider than the text box), padded.
+  function pvLabelBox(g, text, b, c) {
+    var size = Math.round(c[2] * 0.05);
+    g.font = "500 " + size + "px " + (getComputedStyle(document.body).fontFamily || "sans-serif");
+    var tw = g.measureText(text).width;
+    if (tw > b[2] * 0.9) { size = Math.floor(size * b[2] * 0.9 / tw); tw = b[2] * 0.9; }
+    var w = Math.round(tw + size * 1.2), h = Math.round(size * 1.5);
+    return { size: size, w: w, h: h, x: Math.round(b[0] + b[2] / 2 - c[0] - w / 2), y: Math.round(b[1] + b[3] / 2 - c[1] - h / 2) };
+  }
+  function pvRoundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
   }
 
   // Draw the current answers onto a canvas sized to the crop. Returns false if nothing could be drawn.
@@ -760,8 +833,10 @@
     if (canvas.height !== c[3]) canvas.height = c[3];
     var g = canvas.getContext("2d");
     if (!pv.src) {
-      if (!pv.img) return false;
-      g.drawImage(pv.img, -c[0], -c[1]);
+      var e = pv.imgs[pvSrc()];
+      if (!e || !e.img) return false; // the picture for this pick is still loading: its own load draws it
+      g.drawImage(e.img, -c[0], -c[1]);
+      pvPendingAreas(g, c);
       if (PV.pending) pvPendingBand(g, c[2], c[3]);
       return true;
     }
@@ -825,6 +900,7 @@
       pvDraw(document.getElementById("preview-canvas"));
       var c2 = document.getElementById("preview-canvas-2");
       if (c2) pvDraw(c2);
+      pvPreload();
     });
   }
 
@@ -1503,7 +1579,7 @@
       printSheet.appendChild(h("h2", { text: "Finish preview" }));
       printSheet.appendChild(h("p", { class: "meta", text: lines.join(" · ") + (PV.caption ? " · " + PV.caption : "") }));
       var pc = document.createElement("canvas");
-      if ((pv.src || pv.img) && pvDraw(pc)) {
+      if (pvDraw(pc)) {
         try { printSheet.appendChild(h("img", { class: "preview-print", src: pc.toDataURL("image/jpeg", 0.85), alt: "" })); }
         catch (err) { /* canvas not exportable: text only */ }
       }
@@ -1595,6 +1671,23 @@
 
   // What the manager's PDF needs to look like the client's printed sheet: the headings and the small
   // pictures (logo, finish preview, swatches, drawings) as data, because the receiver cannot read the site.
+  // The preview as sent for the manager's PDF: at most 960 px wide (the 0.5 preview size), JPEG 0.7, so with the
+  // 1280 px renders the submission keeps the room it had under the receiver's limit (MAX_BODY_BYTES, 300 KB by
+  // default): about 130 KB, as the 0.5 preview. "" if not drawn.
+  function pvSheetImage() {
+    var pc = document.createElement("canvas");
+    if (!pvDraw(pc)) return "";
+    if (pc.width > 960) {
+      var k = 960 / pc.width, sm = document.createElement("canvas");
+      sm.width = 960; sm.height = Math.round(pc.height * k);
+      var g = sm.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.drawImage(pc, 0, 0, sm.width, sm.height);
+      pc = sm;
+    }
+    return pc.toDataURL("image/jpeg", 0.7);
+  }
+
   // Never blocks sending: pictures that do not load in time are simply left out.
   function sheetData(done) {
     var brand = SPEC.brand || {};
@@ -1604,7 +1697,7 @@
     if (PV) {
       var lines = M.previewState(state.answers).layers.map(function (l) { return l.name + ": " + (l.label || T("notPicked")); });
       sheet.preview = { line: lines.join(" · ") + (PV.caption ? " · " + PV.caption : ""), image: "" };
-      try { var pc = document.createElement("canvas"); if ((pv.src || pv.img) && pvDraw(pc)) sheet.preview.image = pc.toDataURL("image/jpeg", 0.8); } catch (err) { /* text only */ }
+      try { sheet.preview.image = pvSheetImage(); } catch (err) { /* text only */ }
     }
     var jobs = [], left = 0, finished = false;
     function finish() { if (finished) return; finished = true; done(sheet); }
@@ -1626,6 +1719,16 @@
       return c.toDataURL("image/png");
     }
     if (brand.logo) job(brand.logo, function (d) { sheet.logo = d; }, logo);
+    if (PV && !pv.src && !sheet.preview.image) {
+      var pvNow = pvSrc();
+      job((globalThis.SPEC_ASSETS || {})[pvNow] || pvNow, function (d) { sheet.preview.image = d; }, function (img) {
+        var e = pv.imgs[pvNow] || (pv.imgs[pvNow] = { done: false, img: null, waiting: [] });
+        if (!e.img) { e.img = img; e.done = true; var w = e.waiting; e.waiting = []; w.forEach(function (f) { f(img); }); }
+        var d = pvSheetImage();
+        if (!d) throw new Error("no preview");
+        return d;
+      });
+    }
     M.summary(state.answers).sections.forEach(function (s) {
       s.rows.forEach(function (r) {
         if (r.inactive || !r.images) return;
