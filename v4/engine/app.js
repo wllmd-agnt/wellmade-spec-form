@@ -745,6 +745,8 @@
     g.fillRect(0, Math.round((hgt - band) / 2), w, band);
     g.fillStyle = "#5b6667";
     g.font = "500 " + size + "px " + font;
+    var fit = g.measureText(PV.pending).width;
+    if (fit > w * 0.9) { size = Math.floor(size * w * 0.9 / fit); g.font = "500 " + size + "px " + font; }
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.fillText(PV.pending, w / 2, hgt / 2);
