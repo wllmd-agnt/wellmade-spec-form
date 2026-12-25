@@ -838,3 +838,39 @@ body.zoom-open { overflow: hidden; }
   main { padding-bottom: 88px; }
   .has-est main { padding-bottom: 88px; }
 }
+
+/* ---- 0.7: the door side (XO / OX), Dec 2026 --------------------------------- */
+/* Two halves of one pill: the side picked is filled teal. On a phone a long label ("Door opens to the right (XO)")
+   wraps to two lines inside its half; on a wider screen the control keeps a modest width. */
+.side { margin-top: 16px; }
+.side-step { margin-top: 12px; }
+.side-k { margin: 0 0 6px; color: var(--wm-gray); font-size: 13px; font-weight: 500; letter-spacing: .5px; text-transform: uppercase; }
+.side-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 26px; background: var(--wm-teal-tint); }
+.side-opt {
+  min-height: var(--wm-tap);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--wm-ink);
+  font: 500 14px/1.25 var(--wm-font);
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+}
+.side-opt.on { background: var(--wm-teal); color: var(--wm-white); }
+.side-opt:focus-visible { outline: 2px solid var(--wm-teal-deep); outline-offset: 2px; }
+/* Signed contract: the side stays readable, in grey, and cannot be changed here. */
+.is-locked .side-opts { background: #EEF0F0; }
+.side-opt:disabled { cursor: default; color: #8A9292; }
+.side-opt.on:disabled { background: #7C8686; color: var(--wm-white); }
+.side-note { margin: 8px 0 0; color: var(--wm-gray); font-size: 13px; line-height: 1.4; }
+.side-kept { color: var(--wm-teal-ink); }
+.side-row-note { display: block; color: var(--wm-gray); font-size: 13px; }
+@media screen and (min-width: 640px) { .side-opts { max-width: 520px; } }
+@media screen and (min-width: 900px) { .side-opt { min-height: 36px; padding: 4px 12px; } .side { margin-top: 12px; } }
+/* 0.7: "Contract signed" on the manager page, under the studio model. */
+.mgr-signed { margin-top: 16px; }
+.mgr-check { display: inline-flex; align-items: center; gap: 12px; min-height: var(--wm-tap); font-size: 16px; font-weight: 500; cursor: pointer; }
+.mgr-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--wm-teal); }
+.mgr-signed .hint { margin-top: 2px; }

@@ -20,6 +20,17 @@
   if (LINK && LINK.error) LINK = null;
   var KEY = "spec-form-v2:" + SPEC.specId + (LINK ? ":link:" + LINK.id : "");
   var storageNote = "";
+  // 0.7: the door side. Each family has an XO and an OX card, OX the mirror of XO (Ilya, Dec 22-23). The switch
+  // loads the other side's spec with every answer kept (plan spots mirrored). A signed link ("signed=1") shows
+  // the switch disabled: the contract sets the side (Ilya, Dec 24).
+  var MODELS_ALL = (globalThis.SPEC_MODELS && globalThis.SPEC_MODELS.list) || [];
+  function modelInfo(id) { for (var i = 0; i < MODELS_ALL.length; i++) if (MODELS_ALL[i].id === id) return MODELS_ALL[i]; return null; }
+  var ME = modelInfo(SPEC.specId), PAIR = ME && ME.pair ? modelInfo(ME.pair) : null;
+  var SIDES = PAIR && PAIR.pair === ME.id ? [ME, PAIR].sort(function (a) { return a.side === "XO" ? -1 : 1; }) : null; // XO first
+  var SIDE_LOCKED = !!(LINK && LINK.signed);
+  var SIDE_SWITCHED = "spec-form-v2:switched";
+  var sideJustSwitched = false;
+  function keyFor(id) { return "spec-form-v2:" + id + (LINK ? ":link:" + LINK.id : ""); }
   var state = { step: STEPS[0].id, answers: M.defaultAnswers(), sent: null, view: "form", started: false };
   // Delivery settings (site-config.js), not spec content. Empty submitUrl = no Send button.
   var SITE = globalThis.SITE_CONFIG || {};
@@ -93,7 +104,11 @@
     noLinkCut: "This link is not complete: part of it was probably cut off when it was copied.",
     noLinkHow: "How to start",
     noLinkOpen: "Open the personal link your {org} Project Advisor sent you. Your form opens with your details already filled in.",
-    noLinkAsk: "No link yet, or it does not open? Ask your {org} Project Advisor to send it again."
+    noLinkAsk: "No link yet, or it does not open? Ask your {org} Project Advisor to send it again.",
+    sideTitle: "Door side",
+    sideLocked: "Your door side is set in your contract. To change it, ask your Project Advisor; it may be too late to change.",
+    sideKept: "Your selections were kept. Outlet and skylight spots moved to match the door side.",
+    sideReview: "Set in your contract"
   };
   var UI_SPEC = SPEC.ui || {};
   function T(key, vars) {
@@ -154,6 +169,7 @@
         var sd = data.sent;
         if (sd && typeof sd.at === "string" && typeof sd.submissionId === "string" && typeof sd.fingerprint === "string") {
           state.sent = { at: sd.at, submissionId: sd.submissionId, fingerprint: sd.fingerprint, delivery: sd.delivery || "" };
+          if (typeof sd.specId === "string") state.sent.specId = sd.specId; // 0.7: the side it was submitted for
         }
         restored = true;
       }
@@ -162,10 +178,32 @@
       state.step = STEPS[0].id;
       state.started = false;
     }
+    if (!restored && PAIR) restored = adoptOtherSide();
     if (!restored) {
       state.answers = freshAnswers();
       if (LINK && !storageNote) persist(); // marks this link as opened, so later opens keep the client's edits
     }
+  }
+
+  // 0.7: nothing saved for this side, but the client's answers are saved for the other side of this link (e.g. a
+  // signed link for the contract side after the client switched): carry them over, plan spots mirrored.
+  function adoptOtherSide() {
+    try {
+      var raw = localStorage.getItem(keyFor(PAIR.id));
+      if (!raw) return false;
+      var data = JSON.parse(raw);
+      if (!data || data.specId !== PAIR.id || (data.linkId || null) !== (LINK ? LINK.id : null)) return false;
+      state.answers = M.sanitize(globalThis.SpecEngine.mirrorAnswers(SPEC, data.answers), !data.movableOutletLocations);
+      if (data.step && STEPS.some(function (s) { return s.id === data.step; })) state.step = data.step;
+      state.started = data.started === true;
+      var sd = data.sent;
+      if (sd && typeof sd.at === "string" && typeof sd.submissionId === "string" && typeof sd.fingerprint === "string") {
+        state.sent = { at: sd.at, submissionId: sd.submissionId, fingerprint: sd.fingerprint, delivery: sd.delivery || "", specId: sd.specId || PAIR.id };
+      }
+      persist();
+      localStorage.removeItem(keyFor(PAIR.id));
+      return true;
+    } catch (err) { return false; }
   }
 
   function persist() {
@@ -187,6 +225,68 @@
     var text = [linkNote, storageNote].filter(Boolean).join(" ");
     b.hidden = !text;
     b.textContent = text;
+  }
+
+  // ---- 0.7: the door-side switch --------------------------------------------------
+  // Two choices worded from the cards ("Door on the left (XO)"; Lombard "Door opens to the right (XO)"). Shown on the
+  // cover under the studio picture and at the top of the first step, above the finish preview; Review has a row.
+  function sideBlock(where) {
+    if (!SIDES) return null;
+    var lid = "side-k-" + where;
+    var opts = SIDES.map(function (m) {
+      var on = m.id === SPEC.specId;
+      return h("button", {
+        type: "button", class: "side-opt" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+        "data-action": "side", "data-model": m.id, disabled: SIDE_LOCKED ? "disabled" : null, text: m.sideLabel
+      });
+    });
+    var kids = [
+      h("p", { class: "side-k", id: lid, text: T("sideTitle") }),
+      h("div", { class: "side-opts", role: "group", "aria-labelledby": lid, "aria-describedby": SIDE_LOCKED ? "side-note-" + where : null }, opts)
+    ];
+    if (SIDE_LOCKED) kids.push(h("p", { class: "side-note side-locked", id: "side-note-" + where, text: T("sideLocked") }));
+    else if (sideJustSwitched) kids.push(h("p", { class: "side-note side-kept", role: "status", text: T("sideKept") }));
+    return h("section", { class: "side side-" + where + (SIDE_LOCKED ? " is-locked" : ""), id: where === "cover" ? "side-cover" : "q-doorSide" }, kids);
+  }
+
+  // Switch to the other side: the answers go to that side's saved place (plan spots mirrored), the address names it
+  // ("model="), and the page reloads with its spec. Back on the first side, the answers come back as they were.
+  function switchSide(toId) {
+    if (!SIDES || SIDE_LOCKED || toId === SPEC.specId || toId !== ME.pair) return;
+    var E = globalThis.SpecEngine;
+    var answers = E.mirrorAnswers(SPEC, state.answers);
+    var sent = state.sent ? Object.assign({}, state.sent, { specId: state.sent.specId || SPEC.specId }) : null;
+    var hash = LINK ? E.sideHash(location.hash, toId) : (toId === E.DEFAULT_MODEL ? "" : "#model=" + toId);
+    try {
+      localStorage.setItem(keyFor(toId), JSON.stringify({
+        specId: toId, specVersion: SPEC.specVersion, movableOutletLocations: true, linkId: LINK ? LINK.id : null,
+        step: state.step, started: state.started, answers: answers, sent: sent
+      }));
+      localStorage.removeItem(KEY);
+      if (LINK) localStorage.setItem("spec-form-v2:side:link:" + LINK.id, toId);
+    } catch (err) {
+      // Not saved on this device: the answers travel in the address instead ("fill=", as a demo link carries them).
+      if (LINK) {
+        var fill = btoa(unescape(encodeURIComponent(JSON.stringify(answers)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        if (fill.length < 6000) hash = hash.replace(/&fill=[^&]*/, "") + "&fill=" + fill;
+      }
+    }
+    try { sessionStorage.setItem(SIDE_SWITCHED, JSON.stringify({ to: toId, y: window.scrollY, at: Date.now() })); } catch (err) { /* only the scroll is lost */ }
+    var url = location.pathname + location.search + hash;
+    if (hash && hash !== location.hash) location.replace(url); // the hashchange handler reloads the page
+    else location.replace(url || location.pathname);
+    if (hash && hash === location.hash) location.reload();
+  }
+
+  // After a switch: the note that the answers were kept, the scroll where it was, focus on the chosen side.
+  function readSwitched() {
+    try {
+      var raw = sessionStorage.getItem(SIDE_SWITCHED);
+      if (!raw) return null;
+      sessionStorage.removeItem(SIDE_SWITCHED);
+      var d = JSON.parse(raw);
+      return d && d.to === SPEC.specId && Date.now() - d.at < 20000 ? d : null;
+    } catch (err) { return null; }
   }
 
   // ---- layout offsets (header height measured at run time) -------------------
@@ -1213,6 +1313,14 @@
         box.appendChild(details);
         return;
       }
+      if (SIDES && section.id === STEPS[0].id) {
+        // 0.7: the door side, first in the first step's section (its switch sits at the top of that step).
+        box.appendChild(h("div", { class: "row side-row" }, [h("div", { class: "k", text: T("sideTitle") }), h("div", { class: "v" }, [
+          h("span", { text: ME.sideLabel }),
+          SIDE_LOCKED ? h("span", { class: "side-row-note", text: T("sideReview") })
+            : h("button", { type: "button", class: "jump", "data-action": "goto", "data-step": STEPS[0].id, "data-qid": "doorSide", text: "Edit" })
+        ])]));
+      }
       section.rows.forEach(function (row) {
         var value = rowValue(row);
         value.appendChild(h("button", {
@@ -1408,8 +1516,10 @@
     var main = h("main", { id: "main", class: "cover" });
     if (c.image) main.appendChild(h("figure", { class: "cover-photo" }, [
       h("img", { src: c.image, alt: c.alt || "" }),
-      c.caption ? h("figcaption", { text: c.caption }) : null
+      c.caption && !SIDES ? h("figcaption", { text: c.caption }) : null
     ]));
+    // 0.7: with two door sides the switch stands under the picture in place of its caption ("Your studio: ...").
+    if (SIDES) main.appendChild(sideBlock("cover"));
     main.appendChild(h("h1", { class: "wm-h2", id: "step-title", text: c.title }));
     // The greeting is the first line of the text, like the opening of a letter (not a label above the title).
     var hello = fillText(c.hello);
@@ -1468,6 +1578,7 @@
     if (state.view !== "sent") {
       if (heroItem && heroLayout === "imageFirst") main.appendChild(figureEl(heroItem, " hero-top"));
       main.appendChild(h("h1", { class: "wm-h2", id: "step-title", text: step.title }));
+      if (SIDES && idx === 0) main.appendChild(sideBlock("step"));
       if (heroItem && heroLayout === "titleFirst") main.appendChild(figureEl(heroItem, " hero-mid"));
       if (step.showModel) main.appendChild(h("p", { class: "model", text: SPEC.model }));
       if (step.intro) main.appendChild(h("p", { class: "lead", text: step.intro }));
@@ -1529,6 +1640,7 @@
     var fq = focusId && M.question(focusId);
     if (fq && fq.plan) planLayer[fq.plan.id] = fq.id;
     deckCalcDone = true; // leaving the step counts as "Calculate price"
+    sideJustSwitched = false; // the "selections were kept" note belongs to the moment of the switch
     state.step = id;
     state.view = "form";
     state.started = true;
@@ -1540,7 +1652,8 @@
       if (el && !el.hidden) {
         // A plan question: show its heading and the plan, which sit above its list of buttons.
         (document.getElementById("qh-" + focusId) || el).scrollIntoView({ block: "start" });
-        var focusable = el.querySelector("button:not([disabled]), input, textarea");
+        // the door side: focus the side picked (a selector list would give the first button on the page)
+        var focusable = el.querySelector(".side-opt.on:not([disabled])") || el.querySelector("button:not([disabled]), input, textarea");
         if (focusable) focusable.focus();
       }
     }
@@ -1640,6 +1753,9 @@
     }
     sum.sections.forEach(function (section) {
       printSheet.appendChild(h("h2", { text: section.title }));
+      if (SIDES && section.id === STEPS[0].id) printSheet.appendChild(h("div", { class: "row" }, [
+        h("div", { class: "k", text: T("sideTitle") }), h("div", { class: "v", text: ME.sideLabel + (SIDE_LOCKED ? " · " + T("sideReview") : "") })
+      ]));
       section.rows.forEach(function (row) {
         var value = h("div", { class: "v" });
         value.appendChild(document.createTextNode(row.inactive || row.empty ? emptyText(row) : row.answer));
@@ -1804,7 +1920,7 @@
       return postWithTimeout(JSON.stringify(payload));
     }).then(function (data) {
       send = { status: "idle", error: "" };
-      state.sent = { at: payload.sentAt, submissionId: data.submissionId, fingerprint: print, delivery: data.delivery || "" };
+      state.sent = { at: payload.sentAt, submissionId: data.submissionId, fingerprint: print, delivery: data.delivery || "", specId: SPEC.specId };
       persist();
       if (fingerprint() === print) state.view = "sent";
       render();
@@ -1820,7 +1936,7 @@
   function paintSend(scroll) {
     var panel = document.getElementById("send-panel");
     var btn = document.getElementById("send-btn");
-    var changed = state.sent && state.sent.fingerprint !== fingerprint();
+    var changed = state.sent && (state.sent.fingerprint !== fingerprint() || (state.sent.specId && state.sent.specId !== SPEC.specId));
     if (btn) {
       btn.disabled = send.status === "sending";
       btn.textContent = send.status === "sending" ? T("submitting") : (state.sent ? T("submitAgain") : T("submit"));
@@ -1894,6 +2010,7 @@
     else if (action === "reset") resetForm();
     else if (action === "start") { state.started = true; persist(); render(); window.scrollTo(0, 0); }
     else if (action === "goto") gotoStep(btn.getAttribute("data-step"), btn.getAttribute("data-qid"));
+    else if (action === "side") switchSide(btn.getAttribute("data-model"));
     else if (action === "back") gotoStep(STEPS[Math.max(0, stepIndex(state.step) - 1)].id);
     else if (action === "next") {
       var unseen = nextUnseenLayer();
@@ -1969,7 +2086,14 @@
   if (!LINK && !PLAIN_OK) { renderNoLink(); return; }
 
   load();
+  var switched = readSwitched();
+  sideJustSwitched = !!switched;
   render();
+  if (switched) {
+    window.scrollTo(0, switched.y || 0);
+    var chosenSide = document.querySelector(".side-opt.on");
+    if (chosenSide) chosenSide.focus({ preventScroll: true });
+  }
 
   function renderNoLink() {
     app.textContent = "";

@@ -1,6 +1,6 @@
 {
   "specId": "presidio-xo",
-  "specVersion": "0.6.0",
+  "specVersion": "0.7.0",
   "formName": "Wellmade Presidio XO spec",
   "title": "Presidio spec sheet",
   "pageTitle": "Presidio spec sheet · Wellmade",
@@ -155,7 +155,7 @@
         "id": "deck",
         "name": "Decking",
         "question": "decking",
-        "offText": "Entry step only. The deck shown is optional."
+        "offText": "Entry step only"
       }
     ]
   },

@@ -713,7 +713,10 @@
   // every link sent before 0.6 opens what it opened then; links for the default model leave it out too.
   var LINK_MODEL_PARAM = "model";
   var DEFAULT_MODEL = "presidio-xo";
-  function linkHash(spec, id, byParam, recipients, manager, price) {
+  // 0.7: "signed=1": the contract is signed, so the door side is set (the form shows the switch, disabled, with a
+  // note to ask the Project Advisor). opts.signed adds it; the manager page sets it with "Contract signed".
+  var LINK_SIGNED_PARAM = "signed";
+  function linkHash(spec, id, byParam, recipients, manager, price, opts) {
     var parts = ["id=" + encodePart(id)];
     if (spec && spec.specId && spec.specId !== DEFAULT_MODEL) parts.push(LINK_MODEL_PARAM + "=" + encodePart(spec.specId));
     linkFields(spec).forEach(function (f) {
@@ -726,6 +729,7 @@
     });
     var pr = cleanPrice(price);
     if (pr) parts.push(LINK_PRICE_PARAM + "=" + pr);
+    if (opts && opts.signed) parts.push(LINK_SIGNED_PARAM + "=1");
     var to = (recipients || []).filter(Boolean).join(",");
     if (to) parts.push(LINK_TO_PARAM + "=" + encodePart(to));
     return "#" + parts.join("&");
@@ -824,6 +828,8 @@
       var v = decodePart(at < 0 ? "" : pair.slice(at + 1));
       if (k != null && v != null && !(k in p)) p[k] = v;
     });
+    // 0.7: "#model=<id>" alone is the plain form of that model (the door-side switch without a personal link).
+    if (!("id" in p) && Object.keys(p).every(function (k) { return k === LINK_MODEL_PARAM; })) return null;
     if (!LINK_ID_RE.test(p.id || "")) return { error: "This link is not complete. The form opened without the client details." };
     if ((p[LINK_MODEL_PARAM] || DEFAULT_MODEL) !== spec.specId) return { error: "This link names a studio model this form does not have. Please ask your Project Advisor for a new link." };
     var values = {};
@@ -843,7 +849,44 @@
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) fill = parsed;
       } catch (e) { fill = null; }
     }
-    return { id: p.id, values: values, recipients: recipients, manager: manager, fill: fill, price: cleanPrice(p[LINK_PRICE_PARAM]), notes: p[LINK_NOTES_PARAM] === "1" };
+    return { id: p.id, values: values, recipients: recipients, manager: manager, fill: fill, price: cleanPrice(p[LINK_PRICE_PARAM]), notes: p[LINK_NOTES_PARAM] === "1",
+      signed: p[LINK_SIGNED_PARAM] === "1" };
+  }
+
+  // ---- 0.7: the door side (XO / OX) -----------------------------------------------
+  // The same address with another model: "model=" replaced, or added right after "id=" (as linkHash puts it), or
+  // left out for the default model. Everything else in the link stays as it is.
+  function sideHash(hash, modelId) {
+    var pairs = String(hash || "").replace(/^#/, "").split("&").filter(function (x) { return x && !/^model=/.test(x); });
+    var at = pairs.length && /^id=/.test(pairs[0]) ? 1 : 0;
+    if (modelId && modelId !== DEFAULT_MODEL) pairs.splice(at, 0, LINK_MODEL_PARAM + "=" + encodePart(modelId));
+    return pairs.length ? "#" + pairs.join("&") : "";
+  }
+  // Is "signed=1" in a fragment? (Before any spec is loaded: the page then keeps the side the link names.)
+  function signedInHash(hash) { return /(?:^|[#&])signed=1(?:&|$)/.test(String(hash || "")); }
+  // The id of a link fragment, or "" (before any spec is loaded).
+  function linkIdInHash(hash) {
+    var m = /(?:^|[#&])id=([^&]*)/.exec(String(hash || ""));
+    var id = m ? decodePart(m[1]) || "" : "";
+    return LINK_ID_RE.test(id) ? id : "";
+  }
+  // OX is XO mirrored (Ilya, Dec 22-23): a plan spot on one side has the same id with left and right swapped.
+  function mirrorSpot(id) {
+    return String(id).replace(/left|right/g, function (w) { return w === "left" ? "right" : "left"; });
+  }
+  // Answers carried to the other door side: plan picks mirrored, everything else as it is. The other side's spec
+  // cleans them when it loads (sanitize), like saved answers.
+  function mirrorAnswers(spec, answers) {
+    var out = {}, plan = {};
+    (spec.steps || []).forEach(function (st) {
+      (st.items || []).forEach(function (q) { if (q && /^plan-/.test(q.kind || "")) plan[q.id] = true; });
+    });
+    Object.keys(answers || {}).forEach(function (k) {
+      var v = answers[k];
+      if (!plan[k]) out[k] = Array.isArray(v) ? v.slice() : v;
+      else out[k] = Array.isArray(v) ? v.map(mirrorSpot) : typeof v === "string" ? mirrorSpot(v) : v;
+    });
+    return out;
   }
 
   global.SpecEngine = {
@@ -853,6 +896,8 @@
     parseRecipients: parseRecipients, checkRecipients: checkRecipients,
     LINK_MANAGER_PARAMS: LINK_MANAGER_PARAMS, cleanManager: cleanManager, bookUrl: bookUrl,
     LINK_PRICE_PARAM: LINK_PRICE_PARAM, cleanPrice: cleanPrice, LINK_NOTES_PARAM: LINK_NOTES_PARAM,
-    LINK_MODEL_PARAM: LINK_MODEL_PARAM, DEFAULT_MODEL: DEFAULT_MODEL, modelFromHash: modelFromHash
+    LINK_MODEL_PARAM: LINK_MODEL_PARAM, DEFAULT_MODEL: DEFAULT_MODEL, modelFromHash: modelFromHash,
+    LINK_SIGNED_PARAM: LINK_SIGNED_PARAM, sideHash: sideHash, signedInHash: signedInHash, linkIdInHash: linkIdInHash,
+    mirrorSpot: mirrorSpot, mirrorAnswers: mirrorAnswers
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

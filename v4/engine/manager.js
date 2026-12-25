@@ -55,7 +55,7 @@
     SPEC.brand && SPEC.brand.logo ? h("img", { src: SPEC.brand.logo, alt: SPEC.brand.logoAlt || "" }) : h("span"),
     h("p", { class: "eyebrow", text: "Project Advisor" })
   ]), h("div", { class: "internal-strip", role: "note" }, [
-    h("p", { class: "internal-label", text: "Internal page · Wellmade staff only · Version 0.6" }),
+    h("p", { class: "internal-label", text: "Internal page · Wellmade staff only · Version 0.7" }),
     h("p", { class: "internal-text", text: "Do not send this page to a client. It makes the personal link you send them." })
   ])]);
   var main = h("main", { id: "main" });
@@ -79,14 +79,23 @@
   var inputs = {};
   var M = E.createModel(SPEC);
   var modelSel = null;
+  var signedBox = null;
   if (MODELS.length > 1) {
     modelSel = h("select", { class: "wm-input", id: "m-model", name: "model", "aria-describedby": "help-model" });
-    MODELS.forEach(function (m) { modelSel.appendChild(h("option", { value: m.id, text: m.name + " · " + m.line })); });
+    // 0.7: "Presidio · Door on the right (OX)": short enough to read whole in the closed list on a phone.
+    MODELS.forEach(function (m) { modelSel.appendChild(h("option", { value: m.id, text: m.sideLabel ? m.family + " · " + m.sideLabel : m.name + " · " + m.line })); });
     modelSel.value = chosen;
     form.appendChild(h("div", { class: "mgr-model" }, [
       h("label", { class: "wm-h3 field-label", for: "m-model", text: "Studio model" }),
       h("p", { class: "hint", id: "help-model", text: "The client's form opens for this model and door side: its photo, plans, outlet spots and deck." }),
       h("div", { class: "field" }, [modelSel])
+    ]));
+    // 0.7: after the contract is signed the door side is fixed. The client still sees it in the form, but the
+    // switch is off and a note says to ask the Project Advisor ("signed=1" in the link).
+    signedBox = h("input", { type: "checkbox", id: "m-signed", name: "signed", "aria-describedby": "help-signed" });
+    form.appendChild(h("div", { class: "mgr-signed" }, [
+      h("label", { class: "mgr-check", for: "m-signed" }, [signedBox, h("span", { text: "Contract signed" })]),
+      h("p", { class: "hint", id: "help-signed", text: "The client sees the door side but cannot change it. The form tells them to ask you." })
     ]));
     modelSel.addEventListener("change", function () {
       chosen = modelSel.value;
@@ -245,7 +254,7 @@
     }
     if (firstBad) { hideResult(); firstBad.focus(); return; }
     var specOfLink = chosen === SPEC.specId ? SPEC : Object.assign({}, SPEC, { specId: chosen });
-    out.value = formUrl() + E.linkHash(specOfLink, newLinkId(), values, recipients, manager, price);
+    out.value = formUrl() + E.linkHash(specOfLink, newLinkId(), values, recipients, manager, price, { signed: !!(signedBox && signedBox.checked) });
     var nameField = FIELDS[0];
     resultTitle.textContent = "Link for " + (values[nameField.param] || "the client");
     status.textContent = "";
