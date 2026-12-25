@@ -73,12 +73,13 @@
       1280,
       676
     ],
-    "alt": "Presidio studio rendered in the picked stain. A note over the deck says its render is pending.",
-    "caption": "Stain shown as rendered",
+    "alt": "Presidio studio rendered in the picked stain and decking. With the entry step only, a note over the deck says its render is pending.",
+    "caption": "Stain and decking shown as rendered",
     "pendingAreas": [
       {
         "id": "deck",
-        "text": "Decking render pending",
+        "text": "Entry step render pending",
+        "whenOff": "deck",
         "area": [
           [
             318,
@@ -118,6 +119,27 @@
           512,
           890,
           51
+        ]
+      }
+    ],
+    "parts": [
+      {
+        "id": "deck",
+        "layer": "deck",
+        "images": {
+          "trex-select-pebble-grey": "images/presidio-xo/deck-trex-select-pebble-grey.jpg",
+          "trex-select-saddle": "images/presidio-xo/deck-trex-select-saddle.jpg",
+          "trex-transcend-havana-gold": "images/presidio-xo/deck-trex-transcend-havana-gold.jpg",
+          "trex-transcend-spiced-rum": "images/presidio-xo/deck-trex-transcend-spiced-rum.jpg",
+          "timbertech-ashwood": "images/presidio-xo/deck-timbertech-ashwood.jpg",
+          "timbertech-dark-roast": "images/presidio-xo/deck-timbertech-dark-roast.jpg"
+        },
+        "mask": "images/presidio-xo/deck-mask.png",
+        "box": [
+          208,
+          474,
+          858,
+          64
         ]
       }
     ],

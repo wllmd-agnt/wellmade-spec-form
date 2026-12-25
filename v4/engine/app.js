@@ -676,10 +676,34 @@
   var PV = SPEC.preview && SPEC.preview.photo ? SPEC.preview : null;
   var pv = { img: null, imgs: {}, src: null, masks: null, failed: false, preloaded: false, cacheKey: "", cache: null };
   var PV_BY = PV && PV.photos ? Object.keys(PV.photos)[0] : null;
+  // Parts (Dec 24): a piece of another render drawn over the stain render for the option picked in a layer, e.g. the
+  // deck in the picked boards. Each part {id, layer, images: {option: picture}, mask, box: [x, y, w, h]}: the picture
+  // is the box cut from that option's render; the mask (alpha) marks the part's pixels in the box.
+  var PV_PARTS = PV && PV.parts ? PV.parts : [];
 
   // The picture for the current answers.
   function pvSrc() {
     return (PV_BY && PV.photos[PV_BY][state.answers[PV_BY]]) || PV.photo;
+  }
+
+  // The parts to draw for the current answers: [{part, src}].
+  function pvParts() {
+    if (!PV_PARTS.length) return [];
+    var layers = M.previewState(state.answers).layers, out = [];
+    PV_PARTS.forEach(function (p) {
+      var l = layers.filter(function (x) { return x.id === p.layer; })[0];
+      var src = l && l.option && p.images[l.option];
+      if (src) out.push({ part: p, src: src });
+    });
+    return out;
+  }
+
+  // Loads every picture the current answers need (the render, each part and its mask), then cb(the render or null).
+  function pvWait(cb) {
+    var need = [pvSrc()];
+    pvParts().forEach(function (x) { need.push(x.src, x.part.mask); });
+    var left = need.length;
+    need.forEach(function (src) { pvImage(src, function () { if (!--left) cb((pv.imgs[need[0]] || {}).img || null); }); });
   }
 
   function pvCrop() {
@@ -703,9 +727,13 @@
 
   // The other renders, once the first is shown, so a new pick changes the picture at once.
   function pvPreload() {
-    if (!PV_BY || pv.preloaded) return;
+    if (pv.preloaded || !(PV_BY || PV_PARTS.length)) return;
     pv.preloaded = true;
-    Object.keys(PV.photos[PV_BY]).forEach(function (k) { pvImage(PV.photos[PV_BY][k], function () {}); });
+    if (PV_BY) Object.keys(PV.photos[PV_BY]).forEach(function (k) { pvImage(PV.photos[PV_BY][k], function () {}); });
+    PV_PARTS.forEach(function (p) {
+      pvImage(p.mask, function () {});
+      Object.keys(p.images).forEach(function (k) { pvImage(p.images[k], function () {}); });
+    });
   }
 
   function pvMask(g, layer, c) {
@@ -737,6 +765,7 @@
   function pvLoad(cb) {
     if (!PV) return;
     if (pv.src || pv.failed) { cb(); return; }
+    if (PV.recolor === false) { pvWait(function (im) { if (im) pv.img = im; cb(); }); return; } // 0.6: renders as they are
     pvImage(pvSrc(), function (im) {
       if (!im) { if (PV.recolor !== false) pv.failed = true; cb(); return; }
       pv.img = im;
@@ -789,8 +818,11 @@
   // centred on the text box, as large as on the full band (5% of the width) so it reads in the small phone preview;
   // the label may reach past the area.
   var PV_LABEL_EDGE = "rgba(91, 102, 103, 0.35)";
+  // An area with "whenOff" is covered only while that layer is not used (the deck with the entry step only).
   function pvPendingAreas(g, c) {
+    var layers = PV.pendingAreas ? M.previewState(state.answers).layers : [];
     (PV.pendingAreas || []).forEach(function (a) {
+      if (a.whenOff && !layers.some(function (l) { return l.id === a.whenOff && l.off; })) return;
       g.beginPath();
       a.area.forEach(function (pt, i) { g[i ? "lineTo" : "moveTo"](pt[0] - c[0], pt[1] - c[1]); });
       g.closePath();
@@ -825,6 +857,18 @@
     g.closePath();
   }
 
+  // A part over the render: its picture, kept only where its mask is.
+  function pvPart(g, p, img, mask, c) {
+    if (!img || !mask) return; // a picture that did not load: the render shows as it is there
+    var b = p.box, t = document.createElement("canvas");
+    t.width = b[2]; t.height = b[3];
+    var x = t.getContext("2d");
+    x.drawImage(img, 0, 0, b[2], b[3]);
+    x.globalCompositeOperation = "destination-in";
+    x.drawImage(mask, 0, 0, b[2], b[3]);
+    g.drawImage(t, b[0] - c[0], b[1] - c[1]);
+  }
+
   // Draw the current answers onto a canvas sized to the crop. Returns false if nothing could be drawn.
   function pvDraw(canvas) {
     if (!PV || !canvas) return false;
@@ -835,7 +879,10 @@
     if (!pv.src) {
       var e = pv.imgs[pvSrc()];
       if (!e || !e.img) return false; // the picture for this pick is still loading: its own load draws it
+      var parts = pvParts();
+      if (parts.some(function (x) { return !(pv.imgs[x.src] || {}).done || !(pv.imgs[x.part.mask] || {}).done; })) return false;
       g.drawImage(e.img, -c[0], -c[1]);
+      parts.forEach(function (x) { pvPart(g, x.part, pv.imgs[x.src].img, pv.imgs[x.part.mask].img, c); });
       pvPendingAreas(g, c);
       if (PV.pending) pvPendingBand(g, c[2], c[3]);
       return true;
@@ -1719,15 +1766,10 @@
       return c.toDataURL("image/png");
     }
     if (brand.logo) job(brand.logo, function (d) { sheet.logo = d; }, logo);
+    var waits = [];
     if (PV && !pv.src && !sheet.preview.image) {
-      var pvNow = pvSrc();
-      job((globalThis.SPEC_ASSETS || {})[pvNow] || pvNow, function (d) { sheet.preview.image = d; }, function (img) {
-        var e = pv.imgs[pvNow] || (pv.imgs[pvNow] = { done: false, img: null, waiting: [] });
-        if (!e.img) { e.img = img; e.done = true; var w = e.waiting; e.waiting = []; w.forEach(function (f) { f(img); }); }
-        var d = pvSheetImage();
-        if (!d) throw new Error("no preview");
-        return d;
-      });
+      // the picture is not drawn yet: wait for its render and parts, then draw it
+      waits.push(function (done) { pvWait(function () { try { sheet.preview.image = pvSheetImage(); } catch (err) { /* text only */ } done(); }); });
     }
     M.summary(state.answers).sections.forEach(function (s) {
       s.rows.forEach(function (r) {
@@ -1738,12 +1780,13 @@
         });
       });
     });
-    left = jobs.length;
+    left = jobs.length + waits.length;
     if (!left) { finish(); return; }
     setTimeout(finish, 4000);
+    function one() { left--; if (!left) finish(); }
+    waits.forEach(function (w) { w(one); });
     jobs.forEach(function (j) {
       var img = new Image();
-      function one() { left--; if (!left) finish(); }
       img.onload = function () { try { j.put(j.draw(img)); } catch (err) { /* leave it out */ } one(); };
       img.onerror = one;
       img.src = j.src;

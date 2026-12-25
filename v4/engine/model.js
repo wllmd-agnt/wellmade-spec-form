@@ -618,10 +618,11 @@
         var qq = q(l.question);
         var val = qq ? valuesOf(qq, a)[0] : null;
         var opt = val ? option(qq, val) : null;
+        var off = !opt && !!(qq && isInactive(qq.id, a)); // its question is not used (e.g. no deck: the entry step only)
         return {
           id: l.id, name: l.name || "", question: l.question,
-          option: opt ? opt.id : null, label: opt ? opt.label : (qq && isInactive(qq.id, a) && l.offText) || "",
-          color: opt && typeof opt.color === "string" ? opt.color : null
+          option: opt ? opt.id : null, label: opt ? opt.label : (off && l.offText) || "",
+          color: opt && typeof opt.color === "string" ? opt.color : null, off: off
         };
       });
       return { layers: layers, picked: layers.some(function (l) { return !!l.option; }) };
